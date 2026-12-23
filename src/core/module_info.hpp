@@ -28,7 +28,8 @@ inline constexpr const char* ChecksumsAssetName = "SHA256SUMS.txt";
 
 // Auto-update configuration
 inline const char* RepoSlug = XORSTR_STATIC("thesniper67/Forma-Module");
-inline const char* AutoUpdateUrl = XORSTR_STATIC("https://api.github.com/repos/thesniper67/Forma-Module/releases/latest");
+inline const char* AutoUpdateUrl =
+    XORSTR_STATIC("https://api.github.com/repos/thesniper67/Forma-Module/releases/latest");
 inline const char* UpdaterUserAgent = XORSTR_STATIC("Forma-Updater");
 
 // HTTP identity headers
