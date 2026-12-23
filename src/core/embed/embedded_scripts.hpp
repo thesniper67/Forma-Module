@@ -19,6 +19,8 @@ enum class Id : uint32_t
     BodyProps,
     BodyDecompile,
     BodyGameInfo,
+    BodyPlayers,
+    BodyCamera,
     BodyApiManifest,
     BodySetProperty,
     BodySetAttributes,

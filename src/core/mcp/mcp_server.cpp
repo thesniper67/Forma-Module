@@ -609,6 +609,13 @@ const ToolDef kTools[] =
          EmbeddedScripts::Id::BodyDecompile, true, 60000},
         {"get_game_info", "PlaceId, GameId, JobId and the local player of the current game.",
          R"J({"type":"object","properties":{}})J", EmbeddedScripts::Id::BodyGameInfo, true, 15000},
+        {"get_players",
+         "List every player in the current game with display name, UserId, team, health and world position as seen "
+         "by the local client.",
+         R"J({"type":"object","properties":{}})J", EmbeddedScripts::Id::BodyPlayers, true, 15000},
+        {"get_camera",
+         "Read the current camera: world position, look vector, field of view, viewport size, camera type and subject.",
+         R"J({"type":"object","properties":{}})J", EmbeddedScripts::Id::BodyCamera, true, 15000},
         {"get_api_manifest",
          "List the executor Lua API available to scripts in this process: global functions and library tables with "
          "their "

@@ -1204,7 +1204,7 @@ void HandlePost(const httplib::Request& req, httplib::Response& res)
                         "application/json");
 }
 
-void ServerThread()
+void ServerLoopOnce()
 {
     const std::string token = GenerateToken();
     {
@@ -1245,6 +1245,18 @@ void ServerThread()
     g_server->listen_after_bind();
     g_running.store(false);
     LOG_INFO("Bridge", "Bridge listen loop returned");
+}
+
+// Keeps the external UI bridge alive: if the listen loop ever returns (socket
+// error, port conflict, sleep/resume), rebind and re-register instead of
+// leaving FormaUI disconnected until the next launch.
+void ServerThread()
+{
+    for (;;)
+    {
+        ServerLoopOnce();
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    }
 }
 } // namespace
 

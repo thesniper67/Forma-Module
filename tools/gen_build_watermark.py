@@ -30,6 +30,8 @@ SCRIPTS = [
     ("BodyProps", "mcp_body_props.lua"),
     ("BodyDecompile", "mcp_body_decompile.lua"),
     ("BodyGameInfo", "mcp_body_game_info.lua"),
+    ("BodyPlayers", "mcp_body_players.lua"),
+    ("BodyCamera", "mcp_body_camera.lua"),
     ("BodyApiManifest", "mcp_body_api_manifest.lua"),
     ("BodySetProperty", "mcp_body_set_property.lua"),
     ("BodySetAttributes", "mcp_body_set_attributes.lua"),
