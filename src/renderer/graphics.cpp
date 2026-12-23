@@ -1,0 +1,1387 @@
+#include "renderer/graphics.hpp"
+
+#include "client/env/libs/drawing/drawing.hpp"
+#include "client/env/libs/drawing/helpers/immediate.hpp"
+#include "client/env/libs/luaui/luaui.hpp"
+#include "core/diagnostics/log.hpp"
+#include "core/features/feature_gates.hpp"
+#include "core/scheduler/scheduler.hpp"
+#include "renderer/render_chain.hpp"
+#include "renderer/ui/monaco_host.hpp"
+#include "renderer/ui/ui.hpp"
+
+#include <imgui/addons/imgui_notify.h>
+#include <intrin.h>
+#include <tlhelp32.h>
+#include <wincodec.h>
+
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+
+#pragma comment(lib, "windowscodecs.lib")
+#pragma comment(lib, "ole32.lib")
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+
+std::unique_ptr<module::core::graphics::c_graphics> graphics = std::make_unique<module::core::graphics::c_graphics>();
+
+float module::core::graphics::c_graphics::dpi_scale = 1.0f;
+bool module::core::graphics::c_graphics::show_ui = false;
+int module::core::graphics::c_graphics::vsync_override = -1;
+std::atomic<bool> module::core::graphics::c_graphics::capturing_toggle_key{false};
+
+namespace
+{
+std::atomic<UINT> g_toggle_key{VK_INSERT};
+std::atomic<bool> g_toggle_key_loaded{false};
+
+std::filesystem::path get_toggle_key_path()
+{
+    if (!Shared::workspace_folder.empty())
+        return Shared::workspace_folder.parent_path() / "toggle_key.txt";
+    return {};
+}
+
+void draw_fps_overlay(float scale)
+{
+    using namespace ImGui;
+    if (scale <= 0.0f)
+        scale = 1.0f;
+
+    static auto lastFrame = std::chrono::steady_clock::now();
+    static float averageMs = 16.6667f;
+    const auto now = std::chrono::steady_clock::now();
+    const float deltaMs = std::chrono::duration<float, std::milli>(now - lastFrame).count();
+    lastFrame = now;
+    if (deltaMs > 0.0f && deltaMs < 1000.0f)
+        averageMs += (deltaMs - averageMs) * 0.12f;
+    else if (deltaMs >= 1000.0f)
+        averageMs = 16.6667f;
+
+    char label[48];
+    std::snprintf(label, sizeof(label), "%d FPS  %.1f ms", static_cast<int>(1000.0f / averageMs + 0.5f), averageMs);
+    const ImVec2 textSize = CalcTextSize(label);
+    const float pad = 9.0f * scale;
+    const ImVec2 display = GetIO().DisplaySize;
+    const ImVec2 pos(display.x - pad - textSize.x, pad);
+
+    ImDrawList* list = GetForegroundDrawList();
+    list->AddRectFilled(ImVec2(pos.x - pad, pos.y - pad * 0.55f),
+                        ImVec2(pos.x + textSize.x + pad, pos.y + textSize.y + pad * 0.55f), IM_COL32(10, 12, 18, 185),
+                        6.0f * scale);
+    list->AddText(pos, IM_COL32(236, 244, 255, 255), label);
+}
+} // namespace
+
+UINT module::core::graphics::c_graphics::get_toggle_key()
+{
+    if (!g_toggle_key_loaded.exchange(true, std::memory_order_acq_rel))
+    {
+        const auto path = get_toggle_key_path();
+        if (!path.empty())
+        {
+            std::ifstream in(path);
+            unsigned int saved = 0;
+            if (in >> saved && saved >= 0x08 && saved <= 0xFE)
+                g_toggle_key.store(static_cast<UINT>(saved), std::memory_order_release);
+        }
+    }
+    return g_toggle_key.load(std::memory_order_acquire);
+}
+
+void module::core::graphics::c_graphics::set_toggle_key(UINT vk)
+{
+    if (vk < 0x08 || vk > 0xFE)
+        return;
+    g_toggle_key.store(vk, std::memory_order_release);
+    g_toggle_key_loaded.store(true, std::memory_order_release);
+    const auto path = get_toggle_key_path();
+    if (!path.empty())
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(path.parent_path(), ec);
+        std::ofstream out(path, std::ios::trunc);
+        if (out)
+            out << static_cast<unsigned int>(vk);
+    }
+}
+
+std::string module::core::graphics::c_graphics::get_toggle_key_name(UINT vk)
+{
+    switch (vk)
+    {
+    case VK_INSERT:
+        return "Insert";
+    case VK_DELETE:
+        return "Delete";
+    case VK_HOME:
+        return "Home";
+    case VK_END:
+        return "End";
+    case VK_PRIOR:
+        return "PageUp";
+    case VK_NEXT:
+        return "PageDown";
+    case VK_RSHIFT:
+        return "Right Shift";
+    case VK_LSHIFT:
+        return "Left Shift";
+    case VK_SHIFT:
+        return "Shift";
+    case VK_RCONTROL:
+        return "Right Ctrl";
+    case VK_CONTROL:
+        return "Ctrl";
+    case VK_RMENU:
+        return "Right Alt";
+    case VK_MENU:
+        return "Alt";
+    case VK_TAB:
+        return "Tab";
+    case VK_OEM_3:
+        return "~";
+    default:
+        break;
+    }
+    if (vk >= VK_F1 && vk <= VK_F12)
+        return "F" + std::to_string(vk - VK_F1 + 1);
+    const UINT scan = MapVirtualKeyA(vk, MAPVK_VK_TO_VSC);
+    char name[64] = {};
+    if (scan && GetKeyNameTextA(static_cast<LONG>(scan << 16), name, sizeof(name)) > 0)
+        return std::string(name);
+    char buf[32] = {};
+    snprintf(buf, sizeof(buf), "VK 0x%02X", vk);
+    return buf;
+}
+
+namespace
+{
+void install_raw_input_hooks();
+void set_overlay_cursor(bool enabled);
+
+template <typename T> void release_probe_reference(T*& object)
+{
+    T* owned = object;
+    object = nullptr;
+    if (!owned)
+        return;
+    __try
+    {
+        owned->Release();
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+}
+
+bool acquire_render_device(IDXGISwapChain* swapchain, DXGI_SWAP_CHAIN_DESC& desc, ID3D11Device*& device,
+                           ID3D11DeviceContext*& context)
+{
+    device = nullptr;
+    context = nullptr;
+    desc = {};
+    bool acquired = false;
+    // Keep SEH in this leaf helper; initialization owns C++ objects.
+    __try
+    {
+        if (SUCCEEDED(swapchain->GetDesc(&desc)) && IsWindow(desc.OutputWindow) &&
+            SUCCEEDED(swapchain->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&device))) && device)
+        {
+            device->GetImmediateContext(&context);
+            acquired = context != nullptr;
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        acquired = false;
+    }
+    if (!acquired)
+    {
+        release_probe_reference(context);
+        release_probe_reference(device);
+    }
+    return acquired;
+}
+
+// Decodes an image byte string (PNG, JPEG, BMP, GIF, ...) through WIC and
+// uploads it as a D3D11 shader resource view for Drawing.Image objects.
+void* upload_drawing_image(const void* data, size_t size, int* out_w, int* out_h)
+{
+    if (out_w)
+        *out_w = 0;
+    if (out_h)
+        *out_h = 0;
+
+    auto* renderer = module::core::graphics::graphics.get();
+    if (!data || size == 0 || size > MAXDWORD || !renderer || !renderer->d3d11_device)
+        return nullptr;
+
+    // The Monaco surface uploads a frame per capture tick, so COM init and
+    // factory creation must not repeat per frame. Both are thread-affine.
+    thread_local bool com_initialized = false;
+    thread_local IWICImagingFactory* factory = nullptr;
+    if (!com_initialized)
+    {
+        com_initialized = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
+        if (!com_initialized)
+            return nullptr;
+    }
+
+    IWICStream* stream = nullptr;
+    IWICBitmapDecoder* decoder = nullptr;
+    IWICBitmapFrameDecode* frame = nullptr;
+    IWICFormatConverter* converter = nullptr;
+    ID3D11Texture2D* texture = nullptr;
+    ID3D11ShaderResourceView* view = nullptr;
+    thread_local std::vector<BYTE> pixels;
+
+    do
+    {
+        if (!factory &&
+            FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))))
+            break;
+        if (FAILED(factory->CreateStream(&stream)))
+            break;
+        if (FAILED(stream->InitializeFromMemory(reinterpret_cast<BYTE*>(const_cast<void*>(data)),
+                                                static_cast<DWORD>(size))))
+            break;
+        if (FAILED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &decoder)))
+            break;
+        if (FAILED(decoder->GetFrame(0, &frame)))
+            break;
+        if (FAILED(factory->CreateFormatConverter(&converter)))
+            break;
+        if (FAILED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                                         WICBitmapPaletteTypeCustom)))
+            break;
+
+        UINT width = 0;
+        UINT height = 0;
+        if (FAILED(converter->GetSize(&width, &height)) || width == 0 || height == 0 || width > 16384 || height > 16384)
+            break;
+
+        const UINT stride = width * 4;
+        const UINT byte_count = stride * height;
+        pixels.resize(byte_count);
+        if (FAILED(converter->CopyPixels(nullptr, stride, byte_count, pixels.data())))
+            break;
+
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = width;
+        desc.Height = height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA sub{};
+        sub.pSysMem = pixels.data();
+        sub.SysMemPitch = stride;
+
+        if (FAILED(renderer->d3d11_device->CreateTexture2D(&desc, &sub, &texture)))
+            break;
+        if (FAILED(renderer->d3d11_device->CreateShaderResourceView(texture, nullptr, &view)))
+            break;
+
+        if (out_w)
+            *out_w = static_cast<int>(width);
+        if (out_h)
+            *out_h = static_cast<int>(height);
+    } while (false);
+
+    if (texture)
+        texture->Release();
+    if (converter)
+        converter->Release();
+    if (frame)
+        frame->Release();
+    if (decoder)
+        decoder->Release();
+    if (stream)
+        stream->Release();
+    // factory and the COM apartment are thread_local for this thread's life.
+
+    return view;
+}
+
+void release_drawing_image(void* resource)
+{
+    if (resource)
+        static_cast<ID3D11ShaderResourceView*>(resource)->Release();
+}
+} // namespace
+
+ID3D11Device* module::core::graphics::c_graphics::get_device()
+{
+    return graphics->d3d11_device;
+}
+
+void module::core::graphics::c_graphics::initialize()
+{
+    if (is_initialized)
+        return;
+
+    detail::SwapChainCandidate candidate{};
+    DXGI_SWAP_CHAIN_DESC desc{};
+    ID3D11Device* acquired_device = nullptr;
+    ID3D11DeviceContext* acquired_context = nullptr;
+    bool ready = false;
+    constexpr size_t maximum_attempts = 300;
+    for (size_t attempt = 0; attempt < maximum_attempts; ++attempt)
+    {
+        const uintptr_t render_job = task_scheduler::GetJobByTypeName("RenderJob");
+        if (detail::resolve_swapchain(render_job, candidate) &&
+            acquire_render_device(candidate.swapchain, desc, acquired_device, acquired_context))
+        {
+            ready = true;
+            break;
+        }
+        Sleep(100);
+    }
+    if (!ready)
+    {
+        LOGF("Graphics", "RenderJob swapchain was not ready after 30 seconds; initialization skipped");
+        return;
+    }
+    swapchain = candidate.swapchain;
+    window_handle = desc.OutputWindow;
+    d3d11_device = acquired_device;
+    d3d11_devicecontext = acquired_context;
+
+    void** orig_vtable = candidate.vtable;
+    constexpr size_t vtable_size = 18;
+
+    static void** shadow_vtable = nullptr;
+    if (!shadow_vtable)
+    {
+        shadow_vtable = new void*[vtable_size];
+        memcpy(shadow_vtable, orig_vtable, sizeof(void*) * vtable_size);
+    }
+
+    org_present = reinterpret_cast<present_t>(orig_vtable[8]);
+    shadow_vtable[8] = reinterpret_cast<void*>(&hk_present);
+
+    org_resize_buffer = reinterpret_cast<resize_buffer_t>(orig_vtable[13]);
+    shadow_vtable[13] = reinterpret_cast<void*>(&hk_resize_buffers);
+
+    *reinterpret_cast<void***>(swapchain) = shadow_vtable;
+
+    org_window_proc = reinterpret_cast<WNDPROC>(
+        SetWindowLongPtrW(window_handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hk_wndproc)));
+
+    install_raw_input_hooks();
+
+    is_initialized = true;
+    LOGF("Graphics", "Renderer initialized with the current RenderView offsets");
+}
+
+bool module::core::graphics::c_graphics::initialize_imgui()
+{
+    ImGui::CreateContext();
+
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.ConfigDockingWithShift = false;
+    io.ConfigDockingTransparentPayload = true;
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+
+    HDC hdc = GetDC(window_handle);
+    int dpi = GetDeviceCaps(hdc, LOGPIXELSX);
+    ReleaseDC(window_handle, hdc);
+    dpi_scale = dpi / 96.0f;
+
+    if (!d3d11_rendertargetview)
+    {
+        ID3D11Texture2D* bb = nullptr;
+        if (SUCCEEDED(swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&bb))))
+        {
+            d3d11_device->CreateRenderTargetView(bb, nullptr, &d3d11_rendertargetview);
+            bb->Release();
+        }
+        else
+            return false;
+    }
+
+    ImGui_ImplWin32_Init(window_handle);
+    ImGui_ImplDX11_Init(d3d11_device, d3d11_devicecontext);
+
+    // Real's menu draws with Segoe UI and merges Segoe UI Emoji over it, which
+    // is what gives its labels the coloured icons; the editor uses Consolas.
+    // Everything is loaded defensively so a machine without a font still runs
+    // with the built-in bitmap font instead of asserting.
+    static auto font_exists = [](const char* path) -> bool
+    {
+        const DWORD attributes = GetFileAttributesA(path);
+        return attributes != INVALID_FILE_ATTRIBUTES;
+    };
+
+    static const ImWchar ui_ranges[] = {
+        0x0020, 0x00FF, // basic latin + latin supplement
+        0x0100, 0x024F, // latin extended
+        0x0370, 0x03FF, // greek
+        0x0400, 0x04FF, // cyrillic
+        0x2000, 0x206F, // general punctuation
+        0x20A0, 0x20CF, // currency
+        0x2190, 0x21FF, // arrows
+        0x2200, 0x22FF, // math
+        0x2500, 0x257F, // box drawing
+        0,
+    };
+    static const ImWchar icon_ranges[] = {
+        0xE700,
+        0xEC00, // Segoe MDL2 Assets private-use icon block
+        0,
+    };
+
+    const float font_size = 15.5f * dpi_scale;
+
+    ImFontConfig main_cfg;
+    main_cfg.OversampleH = 3;
+    main_cfg.OversampleV = 2;
+    main_cfg.PixelSnapH = true;
+    main_cfg.RasterizerMultiply = 1.12f;
+
+    ImFont* ui_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\seguisb.ttf"))
+        ui_font = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\seguisb.ttf", font_size, &main_cfg, ui_ranges);
+    else if (font_exists("C:\\Windows\\Fonts\\segoeui.ttf"))
+        ui_font = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", font_size, &main_cfg, ui_ranges);
+
+    if (!ui_font)
+        ui_font = io.Fonts->AddFontDefault();
+
+    if (font_exists("C:\\Windows\\Fonts\\segmdl2.ttf"))
+    {
+        ImFontConfig icon_cfg;
+        icon_cfg.MergeMode = true;
+        icon_cfg.OversampleH = 2;
+        icon_cfg.OversampleV = 2;
+        icon_cfg.PixelSnapH = true;
+        io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segmdl2.ttf", font_size, &icon_cfg, icon_ranges);
+    }
+
+    ImFont* mono_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\consola.ttf"))
+    {
+        ImFontConfig mono_cfg;
+        mono_cfg.OversampleH = 3;
+        mono_cfg.OversampleV = 2;
+        mono_cfg.PixelSnapH = true;
+        mono_font =
+            io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 14.5f * dpi_scale, &mono_cfg, ui_ranges);
+    }
+
+    ImFont* bold_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\segoeuib.ttf"))
+    {
+        ImFontConfig bold_cfg;
+        bold_cfg.OversampleH = 3;
+        bold_cfg.OversampleV = 2;
+        bold_cfg.PixelSnapH = true;
+        bold_cfg.RasterizerMultiply = 1.15f;
+        bold_font =
+            io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeuib.ttf", 16.0f * dpi_scale, &bold_cfg, ui_ranges);
+    }
+
+    // Appended last so the indices used by the rest of the UI remain stable.
+    // Regular Segoe UI backs the "System" font and, as a substitute for the
+    // unavailable IBM Plex Sans, "Plex" as well.
+    ImFont* system_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\segoeui.ttf"))
+        system_font = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", font_size, &main_cfg, ui_ranges);
+
+    // Larger fonts used by the floating Properties and script viewer windows.
+    // Appended after the existing fonts so all existing indices stay stable.
+    ImFont* window_title_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\segoeuib.ttf"))
+    {
+        ImFontConfig cfg;
+        cfg.OversampleH = 3;
+        cfg.OversampleV = 2;
+        cfg.PixelSnapH = true;
+        cfg.RasterizerMultiply = 1.15f;
+        window_title_font =
+            io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeuib.ttf", 18.5f * dpi_scale, &cfg, ui_ranges);
+    }
+    ImFont* window_ui_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\segoeui.ttf"))
+    {
+        ImFontConfig cfg;
+        cfg.OversampleH = 3;
+        cfg.OversampleV = 2;
+        cfg.PixelSnapH = true;
+        cfg.RasterizerMultiply = 1.12f;
+        window_ui_font =
+            io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", 16.5f * dpi_scale, &cfg, ui_ranges);
+    }
+    ImFont* window_mono_font = nullptr;
+    if (font_exists("C:\\Windows\\Fonts\\consola.ttf"))
+    {
+        ImFontConfig cfg;
+        cfg.OversampleH = 3;
+        cfg.OversampleV = 2;
+        cfg.PixelSnapH = true;
+        window_mono_font =
+            io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 16.0f * dpi_scale, &cfg, ui_ranges);
+    }
+    (void)window_title_font;
+    (void)window_ui_font;
+    (void)window_mono_font;
+
+    io.Fonts->Build();
+
+    // Hook the standard Drawing library up to the renderer. Drawing objects
+    // use screen-space coordinates, matching Camera.ViewportSize, so no DPI
+    // scaling is applied to their positions.
+    Drawing::g_dpiScale = 1.0f;
+    Drawing::g_UploadImageFn = &upload_drawing_image;
+    Drawing::g_ReleaseImageFn = &release_drawing_image;
+    ImFont* fallback_font = ui_font ? ui_font : (io.Fonts->Fonts.Size > 0 ? io.Fonts->Fonts[0] : nullptr);
+    Drawing::g_Fonts[0] = fallback_font;
+    Drawing::g_Fonts[1] = system_font ? system_font : fallback_font;
+    Drawing::g_Fonts[2] = system_font ? system_font : fallback_font;
+    Drawing::g_Fonts[3] = mono_font ? mono_font : fallback_font;
+    (void)bold_font;
+
+    ImGuiStyle& style = ImGui::GetStyle();
+
+    // Neutral #121212 surfaces, hairline borders and small radii. Interactive
+    // elements are white on dark instead of a coloured accent, which keeps the
+    // menu reading like a desktop tool rather than a template.
+    style.WindowPadding = ImVec2(16.0f, 12.0f);
+    style.FramePadding = ImVec2(10.0f, 5.0f);
+    style.CellPadding = ImVec2(8.0f, 4.0f);
+    style.ItemSpacing = ImVec2(10.0f, 8.0f);
+    style.ItemInnerSpacing = ImVec2(8.0f, 6.0f);
+    style.IndentSpacing = 16.0f;
+    style.ScrollbarSize = 9.0f;
+    style.GrabMinSize = 9.0f;
+
+    style.WindowRounding = 6.0f;
+    style.ChildRounding = 5.0f;
+    style.FrameRounding = 4.0f;
+    style.PopupRounding = 6.0f;
+    style.ScrollbarRounding = 6.0f;
+    style.GrabRounding = 4.0f;
+    style.TabRounding = 4.0f;
+
+    style.WindowBorderSize = 1.0f;
+    style.ChildBorderSize = 1.0f;
+    style.PopupBorderSize = 1.0f;
+    style.FrameBorderSize = 0.0f;
+
+    style.Alpha = 1.0f;
+    style.AntiAliasedLines = true;
+    style.AntiAliasedFill = true;
+
+    style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
+
+    ImVec4* colors = style.Colors;
+    colors[ImGuiCol_Text] = ImVec4(0.949f, 0.957f, 0.973f, 1.00f);         // #f2f4f8
+    colors[ImGuiCol_TextDisabled] = ImVec4(0.353f, 0.376f, 0.420f, 1.00f); // #5a606b
+    colors[ImGuiCol_WindowBg] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);     // #000000
+    colors[ImGuiCol_ChildBg] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);      // #000000
+    colors[ImGuiCol_PopupBg] = ImVec4(0.039f, 0.039f, 0.047f, 1.00f);      // #0a0a0c
+    colors[ImGuiCol_Border] = ImVec4(0.176f, 0.176f, 0.200f, 1.00f);       // #2d2d33
+    colors[ImGuiCol_BorderShadow] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_FrameBg] = ImVec4(0.031f, 0.031f, 0.039f, 1.00f);        // #08080a
+    colors[ImGuiCol_FrameBgHovered] = ImVec4(0.078f, 0.078f, 0.090f, 1.00f); // #141417
+    colors[ImGuiCol_FrameBgActive] = ImVec4(0.106f, 0.106f, 0.122f, 1.00f);  // #1b1b1f
+    colors[ImGuiCol_TitleBg] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);
+    colors[ImGuiCol_TitleBgActive] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);
+    colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);
+    colors[ImGuiCol_MenuBarBg] = ImVec4(0.000f, 0.000f, 0.000f, 1.00f);
+    colors[ImGuiCol_ScrollbarBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.176f, 0.176f, 0.200f, 1.00f);
+    colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.26f, 0.26f, 0.30f, 1.00f);
+    colors[ImGuiCol_ScrollbarGrabActive] = ImVec4(0.35f, 0.35f, 0.40f, 1.00f);
+    colors[ImGuiCol_CheckMark] = ImVec4(0.345f, 0.651f, 1.000f, 1.00f); // #58a6ff
+    colors[ImGuiCol_SliderGrab] = ImVec4(0.345f, 0.651f, 1.000f, 1.00f);
+    colors[ImGuiCol_SliderGrabActive] = ImVec4(0.50f, 0.74f, 1.00f, 1.00f);
+    colors[ImGuiCol_Button] = ImVec4(0.031f, 0.031f, 0.039f, 1.00f);
+    colors[ImGuiCol_ButtonHovered] = ImVec4(0.078f, 0.078f, 0.090f, 1.00f);
+    colors[ImGuiCol_ButtonActive] = ImVec4(0.106f, 0.106f, 0.122f, 1.00f);
+    colors[ImGuiCol_Header] = ImVec4(0.078f, 0.078f, 0.090f, 1.00f);
+    colors[ImGuiCol_HeaderHovered] = ImVec4(0.106f, 0.106f, 0.122f, 1.00f);
+    colors[ImGuiCol_HeaderActive] = ImVec4(0.14f, 0.14f, 0.16f, 1.00f);
+    colors[ImGuiCol_Separator] = ImVec4(0.118f, 0.118f, 0.133f, 1.00f); // #1e1e22
+    colors[ImGuiCol_SeparatorHovered] = ImVec4(1.00f, 1.00f, 1.00f, 0.16f);
+    colors[ImGuiCol_SeparatorActive] = ImVec4(1.00f, 1.00f, 1.00f, 0.24f);
+    colors[ImGuiCol_ResizeGrip] = ImVec4(1.00f, 1.00f, 1.00f, 0.00f);
+    colors[ImGuiCol_ResizeGripHovered] = ImVec4(1.00f, 1.00f, 1.00f, 0.12f);
+    colors[ImGuiCol_ResizeGripActive] = ImVec4(1.00f, 1.00f, 1.00f, 0.20f);
+    colors[ImGuiCol_Tab] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_TabHovered] = ImVec4(1.00f, 1.00f, 1.00f, 0.08f);
+    colors[ImGuiCol_TabActive] = ImVec4(1.00f, 1.00f, 1.00f, 0.10f);
+    colors[ImGuiCol_TabUnfocused] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_TabUnfocusedActive] = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+    colors[ImGuiCol_PlotLines] = ImVec4(0.85f, 0.85f, 0.86f, 1.00f);
+    colors[ImGuiCol_PlotLinesHovered] = ImVec4(1.00f, 1.00f, 1.00f, 1.00f);
+    colors[ImGuiCol_PlotHistogram] = ImVec4(0.75f, 0.75f, 0.77f, 1.00f);
+    colors[ImGuiCol_PlotHistogramHovered] = ImVec4(0.92f, 0.92f, 0.93f, 1.00f);
+    colors[ImGuiCol_TableHeaderBg] = ImVec4(1.00f, 1.00f, 1.00f, 0.04f);
+    colors[ImGuiCol_TableBorderStrong] = ImVec4(1.00f, 1.00f, 1.00f, 0.12f);
+    colors[ImGuiCol_TableBorderLight] = ImVec4(1.00f, 1.00f, 1.00f, 0.06f);
+    colors[ImGuiCol_TableRowBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_TableRowBgAlt] = ImVec4(1.00f, 1.00f, 1.00f, 0.03f);
+    colors[ImGuiCol_TextSelectedBg] = ImVec4(1.00f, 1.00f, 1.00f, 0.16f);
+    colors[ImGuiCol_DragDropTarget] = ImVec4(0.95f, 0.95f, 0.96f, 0.90f);
+    // The internal UI never docks windows; hide the blue docking preview overlay.
+    colors[ImGuiCol_DockingPreview] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_DockingEmptyBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.00f);
+    colors[ImGuiCol_NavHighlight] = ImVec4(1.00f, 1.00f, 1.00f, 0.24f);
+    colors[ImGuiCol_NavWindowingHighlight] = ImVec4(1.00f, 1.00f, 1.00f, 0.70f);
+    colors[ImGuiCol_NavWindowingDimBg] = ImVec4(0.05f, 0.05f, 0.05f, 0.40f);
+    colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.05f, 0.05f, 0.05f, 0.55f);
+
+    style.ScaleAllSizes(dpi_scale);
+
+    // One texture for the whole Solar bold-duotone icon set. Rendered once by
+    // tools/generate_solar_icons.py; the module never needs a font or network.
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = (UINT)ui::icon_atlas_width;
+        desc.Height = (UINT)ui::icon_atlas_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA data{};
+        data.pSysMem = ui::icon_atlas_rgba;
+        data.SysMemPitch = (UINT)ui::icon_atlas_width * 4;
+
+        ID3D11Texture2D* texture = nullptr;
+        if (SUCCEEDED(d3d11_device->CreateTexture2D(&desc, &data, &texture)))
+        {
+            ID3D11ShaderResourceView* view = nullptr;
+            if (SUCCEEDED(d3d11_device->CreateShaderResourceView(texture, nullptr, &view)))
+                ui::c_ui::icon_atlas = view;
+            texture->Release();
+        }
+    }
+
+    // Same again for the Roblox class-icon atlas the Explorer rows draw from.
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = (UINT)ui::roblox_icon_atlas_width;
+        desc.Height = (UINT)ui::roblox_icon_atlas_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA data{};
+        data.pSysMem = ui::roblox_icon_rgba;
+        data.SysMemPitch = (UINT)ui::roblox_icon_atlas_width * 4;
+
+        ID3D11Texture2D* texture = nullptr;
+        if (SUCCEEDED(d3d11_device->CreateTexture2D(&desc, &data, &texture)))
+        {
+            ID3D11ShaderResourceView* view = nullptr;
+            if (SUCCEEDED(d3d11_device->CreateShaderResourceView(texture, nullptr, &view)))
+                ui::c_ui::explorer_icon_atlas = view;
+            texture->Release();
+        }
+    }
+
+    // And the hi-res Forma mark (drawn larger than any atlas cell allows).
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = (UINT)ui::forma_mark_width;
+        desc.Height = (UINT)ui::forma_mark_height;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_IMMUTABLE;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+        D3D11_SUBRESOURCE_DATA data{};
+        data.pSysMem = ui::forma_mark_rgba;
+        data.SysMemPitch = (UINT)ui::forma_mark_width * 4;
+
+        ID3D11Texture2D* texture = nullptr;
+        if (SUCCEEDED(d3d11_device->CreateTexture2D(&desc, &data, &texture)))
+        {
+            ID3D11ShaderResourceView* view = nullptr;
+            if (SUCCEEDED(d3d11_device->CreateShaderResourceView(texture, nullptr, &view)))
+                ui::c_ui::forma_mark_atlas = view;
+            texture->Release();
+        }
+    }
+
+    ui::c_ui::initialize();
+
+    return true;
+}
+
+HRESULT WINAPI module::core::graphics::c_graphics::hk_present(IDXGISwapChain* swapchain, UINT sync, UINT flags)
+{
+    static std::once_flag imgui_init;
+    // The whole ImGui frame reads the font atlas (NewFrame, text draw commands,
+    // texture upload); DrawFont.Register mutates it under the exclusive side.
+    std::shared_lock<std::shared_mutex> fontLock(Drawing::g_fontMutex);
+    std::call_once(imgui_init, []() { graphics->is_imgui_initialized = graphics->initialize_imgui(); });
+    if (!graphics->is_imgui_initialized)
+    {
+        fontLock.unlock();
+        return graphics->org_present(swapchain, sync, flags);
+    }
+
+    if (!graphics->d3d11_rendertargetview)
+    {
+        ID3D11Texture2D* bb = nullptr;
+        if (SUCCEEDED(swapchain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&bb))))
+        {
+            graphics->d3d11_device->CreateRenderTargetView(bb, nullptr, &graphics->d3d11_rendertargetview);
+            bb->Release();
+        }
+    }
+
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+    {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        Luaui::note_frame(mouse.x, mouse.y);
+        ui::snapshot_lua_frame_state();
+    }
+
+    // Toasts queued by game-thread code are inserted here, the only thread
+    // that touches ImGui.
+    ui::c_ui::flush_toasts();
+
+    Drawing::RenderAll(ImGui::GetBackgroundDrawList());
+    DrawingImmediate::RenderOverlay();
+
+    if (FeatureGates::FpsOverlayEnabled())
+        draw_fps_overlay(dpi_scale > 0.0f ? dpi_scale : 1.0f);
+
+    if (!FeatureGates::InternalUI())
+        show_ui = false;
+
+    // draw() runs every frame so the panel can fade out after show_ui flips
+    // off; it returns immediately once the fade has settled at zero.
+    ui::c_ui::draw();
+
+    // Lua-created windows are independent of the main panel and stay up
+    // while the internal UI feature is enabled.
+    if (FeatureGates::InternalUI())
+        ui::c_ui::draw_lua_ui();
+
+    // Cursor stays visible through the whole overlay lifetime (including persistent tool/script
+    // windows when the main UI is hidden). Roblox focus, however, is only taken away while the full
+    // internal UI is open: when it is closed, the game gets keyboard focus so WASD works.
+    const bool cursor_active = show_ui || ui::c_ui::has_persistent_overlay();
+    static bool last_cursor_active = false;
+    if (cursor_active != last_cursor_active)
+    {
+        last_cursor_active = cursor_active;
+        set_overlay_cursor(cursor_active);
+    }
+    static bool last_ui_capture = false;
+    if (show_ui != last_ui_capture && graphics->org_window_proc && graphics->window_handle)
+    {
+        last_ui_capture = show_ui;
+        if (show_ui)
+            CallWindowProc(graphics->org_window_proc, graphics->window_handle, WM_KILLFOCUS, 0, 0);
+        else
+            CallWindowProc(graphics->org_window_proc, graphics->window_handle, WM_SETFOCUS, 0, 0);
+    }
+
+    ImGui::RenderNotifications();
+
+    ImGui::Render();
+
+    // Global fade: scale every vertex's alpha by the panel's eased opacity.
+    const float ui_alpha = ui::c_ui::ui_alpha;
+    if (ui_alpha < 0.999f && ImGui::GetDrawData())
+    {
+        ImDrawData* draw_data = ImGui::GetDrawData();
+        const float clamped = ui_alpha < 0.0f ? 0.0f : ui_alpha;
+        for (int list_index = 0; list_index < draw_data->CmdListsCount; ++list_index)
+        {
+            ImDrawList* list = draw_data->CmdLists[list_index];
+            // Notifications stay visible even while the main UI panel is
+            // hidden/faded out.
+            if (ImGui::IsNotificationDrawList(list))
+                continue;
+            // The Explorer drawer and floating script windows are independent
+            // of the main panel's fade. The background draw list holds the
+            // Drawing API objects and DrawingImmediate overlay, which must stay
+            // visible when the UI panel is hidden.
+            const char* owner = list->_OwnerName ? list->_OwnerName : "";
+            if (std::strncmp(owner, "##Background", 12) == 0 || std::strncmp(owner, "##Popup_", 8) == 0 ||
+                std::strncmp(owner, "##Tooltip_", 10) == 0 || std::strncmp(owner, "##Menu_", 7) == 0 ||
+                std::strncmp(owner, "##Foreground", 12) == 0 || std::strstr(owner, "###forma_script_") != nullptr ||
+                std::strstr(owner, "###forma_property_") != nullptr)
+                continue;
+            for (int v = 0; v < list->VtxBuffer.Size; ++v)
+            {
+                ImDrawVert& vertex = list->VtxBuffer[v];
+                const ImU32 alpha = (vertex.col >> IM_COL32_A_SHIFT) & 0xFF;
+                const ImU32 scaled = static_cast<ImU32>(alpha * clamped + 0.5f);
+                vertex.col = (vertex.col & ~IM_COL32_A_MASK) | (scaled << IM_COL32_A_SHIFT);
+            }
+        }
+    }
+
+    graphics->d3d11_devicecontext->OMSetRenderTargets(1, &graphics->d3d11_rendertargetview, nullptr);
+    {
+        const ImVec2 display = ImGui::GetIO().DisplaySize;
+        Drawing::RenderShaders(graphics->d3d11_device, graphics->d3d11_devicecontext, static_cast<int>(display.x),
+                               static_cast<int>(display.y), static_cast<float>(ImGui::GetTime()));
+    }
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+
+    fontLock.unlock();
+    if (c_graphics::vsync_override >= 0)
+        sync = static_cast<UINT>(c_graphics::vsync_override);
+    return graphics->org_present(swapchain, sync, flags);
+}
+
+HRESULT WINAPI module::core::graphics::c_graphics::hk_resize_buffers(IDXGISwapChain* swapchain, UINT buffer_count,
+                                                                     UINT width, UINT height, DXGI_FORMAT fmt,
+                                                                     UINT flags)
+{
+    graphics->safe_release(graphics->d3d11_rendertargetview);
+    return graphics->org_resize_buffer(swapchain, buffer_count, width, height, fmt, flags);
+}
+
+namespace
+{
+using get_raw_input_data_t = UINT(WINAPI*)(HRAWINPUT, UINT, LPVOID, PUINT, UINT);
+using get_raw_input_buffer_t = UINT(WINAPI*)(PRAWINPUT, PUINT, UINT);
+using get_async_key_state_t = SHORT(WINAPI*)(int);
+using get_key_state_t = SHORT(WINAPI*)(int);
+
+get_raw_input_data_t org_get_raw_input_data = nullptr;
+get_raw_input_buffer_t org_get_raw_input_buffer = nullptr;
+get_async_key_state_t org_get_async_key_state = nullptr;
+get_key_state_t org_get_key_state = nullptr;
+
+// Address range of Module.dll itself. ImGui's Win32 backend (statically linked
+// into this module) polls GetKeyState for Ctrl/Shift/Alt every frame, so calls
+// coming from our own image must always reach the real functions; only calls
+// from Roblox's code are filtered while the overlay is open.
+uintptr_t g_self_base = 0;
+uintptr_t g_self_end = 0;
+
+__forceinline bool caller_is_overlay()
+{
+    const uintptr_t ret = reinterpret_cast<uintptr_t>(_ReturnAddress());
+    return ret >= g_self_base && ret < g_self_end;
+}
+
+// Roblox reads mouse and keyboard through Raw Input and polls key state
+// directly, which bypasses WM_* messages entirely. While the overlay is up
+// these user32 hooks report "nothing pressed / no data" so clicks, wheel
+// steps and keystrokes land in ImGui and never reach the game.
+__forceinline bool tool_only_input_mode()
+{
+    return !module::core::graphics::c_graphics::show_ui && module::core::graphics::ui::c_ui::has_persistent_overlay();
+}
+
+__forceinline bool is_mouse_vk(int vk)
+{
+    return vk == VK_LBUTTON || vk == VK_RBUTTON || vk == VK_MBUTTON || vk == VK_XBUTTON1 || vk == VK_XBUTTON2;
+}
+
+__forceinline bool imgui_mouse_hovered()
+{
+    return ImGui::GetCurrentContext() != nullptr && ImGui::GetIO().WantCaptureMouse;
+}
+
+__forceinline bool right_button_camera_active()
+{
+    return !imgui_mouse_hovered() && (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+}
+
+UINT WINAPI hk_get_raw_input_data(HRAWINPUT raw_input, UINT command, LPVOID data, PUINT size, UINT header_size)
+{
+    if (!caller_is_overlay())
+    {
+        // Full UI open: the overlay captures everything.
+        if (module::core::graphics::c_graphics::show_ui)
+        {
+            if (size)
+                *size = 0;
+            return 0;
+        }
+        // Tool/script-only mode with the main UI hidden: keyboard raw input reaches
+        // Roblox so WASD works, while mouse raw input stays with the overlay gizmo.
+        if (tool_only_input_mode() && data)
+        {
+            const UINT result =
+                org_get_raw_input_data ? org_get_raw_input_data(raw_input, command, data, size, header_size) : 0;
+            if (result != 0 && result != static_cast<UINT>(-1))
+            {
+                bool mouse = false;
+                bool allow_mouse = false;
+                if (command == RID_INPUT)
+                {
+                    const RAWINPUT* ri = reinterpret_cast<RAWINPUT*>(data);
+                    mouse = ri->header.dwType == RIM_TYPEMOUSE;
+                    if (mouse)
+                    {
+                        const USHORT flags = ri->data.mouse.usButtonFlags;
+                        const bool right_packet =
+                            (flags & (RI_MOUSE_RIGHT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_UP)) != 0;
+                        allow_mouse = !imgui_mouse_hovered() && (right_packet || right_button_camera_active());
+                    }
+                }
+                else if (command == RID_HEADER)
+                {
+                    mouse = reinterpret_cast<RAWINPUTHEADER*>(data)->dwType == RIM_TYPEMOUSE;
+                    if (mouse)
+                        allow_mouse = right_button_camera_active();
+                }
+                if (mouse && !allow_mouse)
+                {
+                    if (size)
+                        *size = 0;
+                    return 0;
+                }
+            }
+            return result;
+        }
+    }
+    return org_get_raw_input_data ? org_get_raw_input_data(raw_input, command, data, size, header_size) : 0;
+}
+
+UINT WINAPI hk_get_raw_input_buffer(PRAWINPUT data, PUINT size, UINT header_size)
+{
+    if (!caller_is_overlay())
+    {
+        if (module::core::graphics::c_graphics::show_ui)
+        {
+            if (size)
+                *size = 0;
+            return 0;
+        }
+        if (tool_only_input_mode() && data && size)
+        {
+            const UINT count = org_get_raw_input_buffer ? org_get_raw_input_buffer(data, size, header_size) : 0;
+            if (count != 0 && count != static_cast<UINT>(-1))
+            {
+                BYTE* base = reinterpret_cast<BYTE*>(data);
+                const UINT total = *size;
+                UINT offset = 0;
+                UINT out_offset = 0;
+                UINT kept = 0;
+                for (UINT i = 0; i < count && offset + sizeof(RAWINPUTHEADER) <= total; ++i)
+                {
+                    RAWINPUT* item = reinterpret_cast<RAWINPUT*>(base + offset);
+                    const UINT item_size = item->header.dwSize;
+                    if (item_size < sizeof(RAWINPUTHEADER) || offset + item_size > total)
+                        break;
+                    bool keep = item->header.dwType != RIM_TYPEMOUSE;
+                    if (!keep)
+                    {
+                        const USHORT flags = item->data.mouse.usButtonFlags;
+                        const bool right_packet =
+                            (flags & (RI_MOUSE_RIGHT_BUTTON_DOWN | RI_MOUSE_RIGHT_BUTTON_UP)) != 0;
+                        keep = !imgui_mouse_hovered() && (right_packet || right_button_camera_active());
+                    }
+                    if (keep)
+                    {
+                        if (out_offset != offset)
+                            memmove(base + out_offset, base + offset, item_size);
+                        out_offset += item_size;
+                        ++kept;
+                    }
+                    offset += item_size;
+                }
+                *size = out_offset;
+                return kept;
+            }
+            return count;
+        }
+    }
+    return org_get_raw_input_buffer ? org_get_raw_input_buffer(data, size, header_size) : 0;
+}
+
+SHORT WINAPI hk_get_async_key_state(int vk)
+{
+    if (!caller_is_overlay())
+    {
+        if (module::core::graphics::c_graphics::show_ui)
+            return 0;
+        if (tool_only_input_mode() && is_mouse_vk(vk) && (vk != VK_RBUTTON || imgui_mouse_hovered()))
+            return 0;
+    }
+    return org_get_async_key_state ? org_get_async_key_state(vk) : 0;
+}
+
+SHORT WINAPI hk_get_key_state(int vk)
+{
+    if (!caller_is_overlay())
+    {
+        if (module::core::graphics::c_graphics::show_ui)
+            return 0;
+        if (tool_only_input_mode() && is_mouse_vk(vk) && (vk != VK_RBUTTON || imgui_mouse_hovered()))
+            return 0;
+    }
+    return org_get_key_state ? org_get_key_state(vk) : 0;
+}
+
+// Minimal inline detour: a 14-byte absolute jump at the entry with a
+// copied-instruction trampoline that resumes the original function.
+bool install_jump_detour(void* target, void* replacement, size_t patch_len, void** out_trampoline)
+{
+    if (!target || !replacement || !out_trampoline || patch_len < 14)
+        return false;
+    auto* trampoline =
+        static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!trampoline)
+        return false;
+    memcpy(trampoline, target, patch_len);
+    uint8_t* jmp_back = trampoline + patch_len;
+    jmp_back[0] = 0xFF;
+    jmp_back[1] = 0x25;
+    jmp_back[2] = jmp_back[3] = jmp_back[4] = jmp_back[5] = 0;
+    void* resume = static_cast<uint8_t*>(target) + patch_len;
+    memcpy(jmp_back + 6, &resume, sizeof(resume));
+
+    uint8_t patch[14] = {0xFF, 0x25, 0, 0, 0, 0};
+    memcpy(patch + 6, &replacement, sizeof(replacement));
+
+    DWORD previous = 0;
+    if (!VirtualProtect(target, patch_len, PAGE_EXECUTE_READWRITE, &previous))
+    {
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        return false;
+    }
+    memcpy(target, patch, sizeof(patch));
+    FlushInstructionCache(GetCurrentProcess(), target, patch_len);
+    VirtualProtect(target, patch_len, previous, &previous);
+    *out_trampoline = trampoline;
+    return true;
+}
+
+// GetRawInputData in user32 is a hotpatch thunk (`jmp [rip+rel]`) forwarding
+// to win32u, so redirect the pointer it jumps through instead of its bytes.
+bool redirect_jmp_thunk(void* thunk, void* replacement, void** out_original)
+{
+    auto* bytes = static_cast<uint8_t*>(thunk);
+    if (bytes[0] != 0xFF || bytes[1] != 0x25)
+        return false;
+    int32_t rel = 0;
+    memcpy(&rel, bytes + 2, sizeof(rel));
+    void** slot = reinterpret_cast<void**>(bytes + 6 + rel);
+    DWORD previous = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &previous))
+        return false;
+    *out_original = *slot;
+    *slot = replacement;
+    VirtualProtect(slot, sizeof(void*), previous, &previous);
+    return true;
+}
+
+void install_raw_input_hooks()
+{
+    static std::once_flag once;
+    std::call_once(once,
+                   []()
+                   {
+                       // Module.dll is manually mapped, so GetModuleHandleExW does not see it.
+                       // VirtualQuery around one of our own functions gives the mapped region
+                       // that holds our code (including the statically linked ImGui backend).
+                       MEMORY_BASIC_INFORMATION mbi{};
+                       if (VirtualQuery(reinterpret_cast<LPCVOID>(&caller_is_overlay), &mbi, sizeof(mbi)))
+                       {
+                           g_self_base = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+                           g_self_end = g_self_base + mbi.RegionSize;
+                       }
+
+                       HMODULE user32 = GetModuleHandleW(L"user32.dll");
+                       if (!user32)
+                           return;
+                       int installed = 0;
+
+                       if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputData")))
+                       {
+                           if (redirect_jmp_thunk(fn, reinterpret_cast<void*>(&hk_get_raw_input_data),
+                                                  reinterpret_cast<void**>(&org_get_raw_input_data)) ||
+                               install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_raw_input_data), 14,
+                                                   reinterpret_cast<void**>(&org_get_raw_input_data)))
+                               ++installed;
+                       }
+                       if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputBuffer")))
+                       {
+                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_raw_input_buffer), 20,
+                                                   reinterpret_cast<void**>(&org_get_raw_input_buffer)))
+                               ++installed;
+                       }
+                       if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetAsyncKeyState")))
+                       {
+                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_async_key_state), 19,
+                                                   reinterpret_cast<void**>(&org_get_async_key_state)))
+                               ++installed;
+                       }
+                       if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetKeyState")))
+                       {
+                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_key_state), 15,
+                                                   reinterpret_cast<void**>(&org_get_key_state)))
+                               ++installed;
+                       }
+                       LOGF("Graphics", "raw input hooks installed: %d user32 functions hooked", installed);
+                   });
+}
+
+// The overlay needs a visible, unclipped cursor. ShowCursor works on a
+// process-wide counter, so every increment made while opening is undone when
+// the panel closes to leave Roblox's own cursor state untouched.
+int g_cursor_hidden_increments = 0;
+
+void set_overlay_cursor(bool enabled)
+{
+    static bool unlocked = false;
+    if (enabled == unlocked)
+        return;
+    unlocked = enabled;
+
+    if (enabled)
+    {
+        ClipCursor(nullptr);
+        g_cursor_hidden_increments = 0;
+        int display_count = ShowCursor(TRUE);
+        while (display_count < 0 && g_cursor_hidden_increments < 32)
+        {
+            ++g_cursor_hidden_increments;
+            display_count = ShowCursor(TRUE);
+        }
+        ++g_cursor_hidden_increments;
+    }
+    else
+    {
+        for (int i = 0; i < g_cursor_hidden_increments; ++i)
+            ShowCursor(FALSE);
+        g_cursor_hidden_increments = 0;
+    }
+}
+
+void release_held_game_inputs(HWND hwnd, WNDPROC org_proc)
+{
+    if (!org_proc)
+        return;
+
+    const UINT toggle_vk = module::core::graphics::c_graphics::get_toggle_key();
+    for (UINT vk = 0x08; vk < 0xFF; ++vk)
+    {
+        if (vk == toggle_vk || vk == VK_END || vk == VK_F2)
+            continue;
+        if (GetAsyncKeyState(static_cast<int>(vk)) & 0x8000)
+        {
+            const UINT sc = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+            const LPARAM up_lparam = static_cast<LPARAM>(1u | ((sc & 0xFFu) << 16) | (1u << 30) | (1u << 31));
+            CallWindowProc(org_proc, hwnd, WM_KEYUP, vk, up_lparam);
+        }
+    }
+
+    if (GetAsyncKeyState(VK_LBUTTON) & 0x8000)
+        CallWindowProc(org_proc, hwnd, WM_LBUTTONUP, 0, 0);
+    if (GetAsyncKeyState(VK_RBUTTON) & 0x8000)
+        CallWindowProc(org_proc, hwnd, WM_RBUTTONUP, 0, 0);
+    if (GetAsyncKeyState(VK_MBUTTON) & 0x8000)
+        CallWindowProc(org_proc, hwnd, WM_MBUTTONUP, 0, 0);
+
+    // Flush Roblox's internal UserInputService / RawInput held-key state immediately.
+    CallWindowProc(org_proc, hwnd, WM_KILLFOCUS, 0, 0);
+}
+
+void toggle_ui_now(HWND hwnd, WNDPROC org_proc)
+{
+    if (!FeatureGates::InternalUI())
+        return;
+    module::core::graphics::c_graphics::show_ui = !module::core::graphics::c_graphics::show_ui;
+    if (module::core::graphics::c_graphics::show_ui || module::core::graphics::ui::c_ui::has_persistent_overlay())
+        release_held_game_inputs(hwnd, org_proc);
+    if (!module::core::graphics::c_graphics::show_ui && org_proc)
+        CallWindowProc(org_proc, hwnd, WM_SETFOCUS, 0, 0);
+}
+} // namespace
+
+void module::core::graphics::c_graphics::toggle_ui_from_webview()
+{
+    const bool was_open = show_ui;
+    HWND game = graphics->window_handle;
+    toggle_ui_now(game, graphics->org_window_proc);
+    if (was_open && !show_ui && game)
+        SetForegroundWindow(game);
+}
+
+void module::core::graphics::c_graphics::set_ui_visible(bool visible)
+{
+    HWND game = graphics->window_handle;
+    WNDPROC org = graphics->org_window_proc;
+    if (visible)
+    {
+        if (!FeatureGates::InternalUI() || show_ui)
+            return;
+        show_ui = true;
+        if (game || module::core::graphics::ui::c_ui::has_persistent_overlay())
+            release_held_game_inputs(game, org);
+        if (game)
+            SetForegroundWindow(game);
+        return;
+    }
+    if (!show_ui)
+        return;
+    show_ui = false;
+    if (game && org)
+        CallWindowProc(org, game, WM_SETFOCUS, 0, 0);
+}
+
+LRESULT CALLBACK module::core::graphics::c_graphics::hk_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
+{
+    if (msg == WM_MOUSEACTIVATE && show_ui)
+    {
+        POINT cursor{};
+        if (GetCursorPos(&cursor) && module::core::graphics::ui::monaco::ContainsScreenPoint(cursor))
+            return MA_NOACTIVATE;
+    }
+
+    if (msg == WM_MOVE || msg == WM_WINDOWPOSCHANGED || msg == WM_SIZE || msg == WM_DPICHANGED)
+        module::core::graphics::ui::monaco::NotifyGameWindowChanged(hwnd);
+
+    if (msg == WM_KEYDOWN)
+    {
+        if (capturing_toggle_key.load(std::memory_order_acquire))
+        {
+            if (wparam == VK_ESCAPE)
+            {
+                capturing_toggle_key.store(false, std::memory_order_release);
+                return true;
+            }
+            if (wparam >= 0x08 && wparam <= 0xFE)
+            {
+                set_toggle_key(static_cast<UINT>(wparam));
+                capturing_toggle_key.store(false, std::memory_order_release);
+                return true;
+            }
+        }
+        const UINT toggle_vk = get_toggle_key();
+        const bool is_toggle = (wparam == toggle_vk) ||
+                               (toggle_vk == VK_INSERT && (wparam == VK_END || wparam == VK_F2)) || (wparam == VK_END);
+        if (is_toggle && FeatureGates::InternalUI())
+        {
+            toggle_ui_now(hwnd, graphics->org_window_proc);
+            return true;
+        }
+    }
+
+    if (msg == WM_DPICHANGED)
+    {
+        dpi_scale = LOWORD(wparam) / 96.0f;
+    }
+
+    const bool persistent_mode = module::core::graphics::ui::c_ui::has_persistent_overlay();
+    if ((show_ui || persistent_mode) && ImGui::GetCurrentContext())
+    {
+        ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam);
+
+        if (show_ui)
+        {
+            // The Monaco editor view is a WebView2 surface fed by raw window
+            // messages; it decides which ones it wants.
+            module::core::graphics::ui::monaco::OnWindowMessage(hwnd, msg, wparam, lparam);
+
+            switch (msg)
+            {
+            case WM_KEYDOWN:
+                // F9 is Roblox's developer console. The panel has no binding on it,
+                // so swallow it here and the console never opens while the panel is up.
+                if (wparam == VK_F9)
+                    break;
+                return true;
+            case WM_SYSKEYDOWN:
+            case WM_CHAR:
+            case WM_DEADCHAR:
+            case WM_SYSCHAR:
+            case WM_INPUT:
+            case WM_MOUSEMOVE:
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONDBLCLK:
+            case WM_RBUTTONDOWN:
+            case WM_RBUTTONDBLCLK:
+            case WM_MBUTTONDOWN:
+            case WM_MBUTTONDBLCLK:
+            case WM_XBUTTONDOWN:
+            case WM_XBUTTONDBLCLK:
+            case WM_MOUSEWHEEL:
+            case WM_MOUSEHWHEEL:
+            case WM_SETCURSOR:
+                return TRUE;
+            // Let WM_KEYUP / WM_SYSKEYUP / mouse-up messages pass through so Roblox
+            // never gets stuck thinking a key or button is still held down.
+            default:
+                break;
+            }
+        }
+        else
+        {
+            // Main UI hidden, only tools / floating windows remain: the overlay keeps
+            // the mouse for gizmo dragging, but keyboard events go to Roblox so the
+            // character can still move (WASD), unless an ImGui text field/window is
+            // actively being edited.
+            const bool imgui_wants_keys =
+                ImGui::GetIO().WantTextInput || module::core::graphics::ui::c_ui::floating_window_focused();
+            const bool imgui_mouse = ImGui::GetIO().WantCaptureMouse;
+            const bool right_down = (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+            switch (msg)
+            {
+            case WM_MOUSEMOVE:
+                // Right-mouse camera look goes through to Roblox while the tool
+                // overlay still receives the same mouse move for gizmo dragging.
+                if (!imgui_mouse && right_down)
+                    break;
+                return TRUE;
+            case WM_RBUTTONDOWN:
+            case WM_RBUTTONDBLCLK:
+                if (!imgui_mouse)
+                    break;
+                return TRUE;
+            case WM_RBUTTONUP:
+                // Always let the right button release reach Roblox so camera look
+                // never gets stuck if the cursor moved over a floating window.
+                break;
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONDBLCLK:
+            case WM_MBUTTONDOWN:
+            case WM_MBUTTONDBLCLK:
+            case WM_XBUTTONDOWN:
+            case WM_XBUTTONDBLCLK:
+            case WM_MOUSEWHEEL:
+            case WM_MOUSEHWHEEL:
+            case WM_SETCURSOR:
+                return TRUE;
+            case WM_KEYDOWN:
+            case WM_SYSKEYDOWN:
+            case WM_KEYUP:
+            case WM_SYSKEYUP:
+            case WM_CHAR:
+            case WM_DEADCHAR:
+            case WM_SYSCHAR:
+                if (imgui_wants_keys)
+                    return TRUE;
+                break;
+            default:
+                break;
+            }
+        }
+    }
+
+    return CallWindowProc(graphics->org_window_proc, hwnd, msg, wparam, lparam);
+}

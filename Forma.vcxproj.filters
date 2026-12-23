@@ -1,0 +1,516 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="src">
+      <UniqueIdentifier>{640c9a57-fce6-5edd-84e3-cb6e29f18e3d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client">
+      <UniqueIdentifier>{077703c2-7201-53a2-a76e-5be78d51f2ad}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env">
+      <UniqueIdentifier>{e5da788b-0aee-51f9-82e7-f75bde99655b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\hooks">
+      <UniqueIdentifier>{14528b8b-45c4-5208-9803-cda660d86d09}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs">
+      <UniqueIdentifier>{0d1f7535-a7d9-5d40-b192-0f6a2295d82d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\actor">
+      <UniqueIdentifier>{7a1e34fb-4767-5075-b891-92727a89fd31}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\bit">
+      <UniqueIdentifier>{0b2f071e-8e19-5c3b-80a5-7e234c81f96d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\cache">
+      <UniqueIdentifier>{ef8aa790-cb24-5a6c-8301-87d408a16475}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\closures">
+      <UniqueIdentifier>{8af185cd-74fe-5e6c-a33c-c6facf7e8e7e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\closures\helpers">
+      <UniqueIdentifier>{efe95cf8-ee1c-5f7c-95c8-a9699e62ad45}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\crypt">
+      <UniqueIdentifier>{de0f0ba4-ebf1-565a-912c-6842e1007ea4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\crypt\helpers">
+      <UniqueIdentifier>{c3acbce4-f887-58ca-992d-06e35629115e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\debug">
+      <UniqueIdentifier>{25f9984c-ebfe-5281-8a60-12379248e761}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\drawing">
+      <UniqueIdentifier>{04aae1b8-a45f-5b8e-95b5-9f886163e9be}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\drawing\helpers">
+      <UniqueIdentifier>{d2e7c76b-bb43-5944-800c-2a17c82bffe8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\file_dialog">
+      <UniqueIdentifier>{a833a37d-ea13-5fd5-ae83-bc49385ba0ec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\filesystem">
+      <UniqueIdentifier>{94b305aa-7ccb-5ed9-ac4c-824d487aa09c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\http">
+      <UniqueIdentifier>{55f106c3-5b10-5f01-9e3f-7237de9a88b5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\http\helpers">
+      <UniqueIdentifier>{4f5532b7-700c-564a-aad7-3db2dd57bfd9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\input">
+      <UniqueIdentifier>{29b2f6f3-8ab2-5441-a884-e34548016f73}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\instance">
+      <UniqueIdentifier>{933184f5-08f5-5560-b567-fc53f9ca086a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\lua_state_proxy">
+      <UniqueIdentifier>{7220aa1b-84ce-5af6-9a3e-31e79f9462c3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\metatable">
+      <UniqueIdentifier>{65ced559-6ad4-5e0b-b852-28b3bee49ad9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\net">
+      <UniqueIdentifier>{0c07f0a2-9e4e-4d4f-9b3c-8f0d4b8b6b01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\misc">
+      <UniqueIdentifier>{06a78a04-6b76-5359-a2e6-3c304d489e40}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\oth">
+      <UniqueIdentifier>{16f03bf5-2750-5a58-8c93-1c402987a746}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\raknet">
+      <UniqueIdentifier>{f49bf54c-3887-5462-956c-5e16eec266a8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\rconsole">
+      <UniqueIdentifier>{b39e67f1-2989-5c34-b50c-f340d1f24f00}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\reflection">
+      <UniqueIdentifier>{a55efaf9-6641-548c-ab83-54e95b6b19ef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\regex">
+      <UniqueIdentifier>{301db5e1-1772-5942-8c2a-e223ef73c4f2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\script">
+      <UniqueIdentifier>{285ed0b8-69c7-527b-9e5a-d95cc1cc12c9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\script\helpers">
+      <UniqueIdentifier>{3852805f-4bab-597d-9180-ef01ee08dc2a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\signals">
+      <UniqueIdentifier>{3ef4fb8a-fff3-5fa7-997d-0b16af997f5f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\libs\websocket">
+      <UniqueIdentifier>{f39209bd-97aa-5ad6-86f1-be8e68836e66}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\client\env\yielding">
+      <UniqueIdentifier>{d48a9634-24d7-5764-aa7d-f50b6c5087bc}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core">
+      <UniqueIdentifier>{3b0138f5-c9c0-5ba4-8fad-b56ef264c269}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\communication">
+      <UniqueIdentifier>{8595eb7e-d17b-53c1-a855-b9b1bcac3233}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\decompiler">
+      <UniqueIdentifier>{b4e0f0d1-7c3a-4f6e-9b5a-1d2e3f4a5b6c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\diagnostics">
+      <UniqueIdentifier>{d226d7e5-0a53-57ee-826e-990a28dffb4e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\execution">
+      <UniqueIdentifier>{e6026f0d-678d-5db4-b7f5-c839be1df24e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\roblox">
+      <UniqueIdentifier>{eeff67f2-fe3e-5405-8d52-34fda1385a4b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\roblox\offsets">
+      <UniqueIdentifier>{3a419356-4084-50e5-b204-00beb0806cb6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\roblox\security">
+      <UniqueIdentifier>{40b4a9c7-c060-5e27-aaef-4fdbd34367a5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\core\scheduler">
+      <UniqueIdentifier>{5dfdb717-031d-5312-ab1f-3657881a7587}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\handler">
+      <UniqueIdentifier>{b8876417-87a2-5e15-a27d-e69b4d4314c4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\renderer">
+      <UniqueIdentifier>{6cdc12e5-2372-540a-919c-bfcc9d6064f7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\renderer\ui">
+      <UniqueIdentifier>{264a4349-beb4-5223-a0f6-1e7479489205}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\utils">
+      <UniqueIdentifier>{4138f415-06b6-569c-b132-8eb85870a109}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="third_party">
+      <UniqueIdentifier>{d7815484-7241-546d-9d3b-b694cff67432}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\client\env\env.cpp">
+      <Filter>src\client\env</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\hooks\hooks.cpp">
+      <Filter>src\client\env\hooks</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\actor\actor.cpp">
+      <Filter>src\client\env\libs\actor</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\bit\bit.cpp">
+      <Filter>src\client\env\libs\bit</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\cache\cache.cpp">
+      <Filter>src\client\env\libs\cache</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\closures\closures.cpp">
+      <Filter>src\client\env\libs\closures</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\closures\helpers\hook_engine.cpp">
+      <Filter>src\client\env\libs\closures\helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\crypt\crypt.cpp">
+      <Filter>src\client\env\libs\crypt</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\debug\debug.cpp">
+      <Filter>src\client\env\libs\debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\drawing\drawing.cpp">
+      <Filter>src\client\env\libs\drawing</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\drawing\helpers\immediate.cpp">
+      <Filter>src\client\env\libs\drawing\helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\file_dialog\file_dialog.cpp">
+      <Filter>src\client\env\libs\file_dialog</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\filesystem\filesystem.cpp">
+      <Filter>src\client\env\libs\filesystem</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\http\helpers\gzip.cpp">
+      <Filter>src\client\env\libs\http\helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\http\http.cpp">
+      <Filter>src\client\env\libs\http</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\input\input.cpp">
+      <Filter>src\client\env\libs\input</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\instance\instance.cpp">
+      <Filter>src\client\env\libs\instance</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\lua_state_proxy\lua_state_proxy.cpp">
+      <Filter>src\client\env\libs\lua_state_proxy</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\metatable\metatable.cpp">
+      <Filter>src\client\env\libs\metatable</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\misc\misc.cpp">
+      <Filter>src\client\env\libs\misc</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\net\net.cpp">
+      <Filter>src\client\env\libs\net</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\oth\oth.cpp">
+      <Filter>src\client\env\libs\oth</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\raknet\raknet.cpp">
+      <Filter>src\client\env\libs\raknet</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\rconsole\rconsole.cpp">
+      <Filter>src\client\env\libs\rconsole</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\reflection\reflection.cpp">
+      <Filter>src\client\env\libs\reflection</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\regex\regex.cpp">
+      <Filter>src\client\env\libs\regex</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\script\helpers\core_anchors.cpp">
+      <Filter>src\client\env\libs\script\helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\script\script.cpp">
+      <Filter>src\client\env\libs\script</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\signals\signals.cpp">
+      <Filter>src\client\env\libs\signals</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\libs\websocket\websocket.cpp">
+      <Filter>src\client\env\libs\websocket</Filter>
+    </ClCompile>
+    <ClCompile Include="src\client\env\yielding\yielding.cpp">
+      <Filter>src\client\env\yielding</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\communication\communication.cpp">
+      <Filter>src\core\communication</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\decompiler	ovek.cpp">
+      <Filter>src\core\decompiler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\diagnostics\crash_handler.cpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\diagnostics\health.cpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\diagnostics\log.cpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\diagnostics\secure_file.cpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\roblox\version_guard.cpp">
+      <Filter>src\core\roblox</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\execution\execution.cpp">
+      <Filter>src\core\execution</Filter>
+    </ClCompile>
+    <ClCompile Include="src\core\scheduler\scheduler.cpp">
+      <Filter>src\core\scheduler</Filter>
+    </ClCompile>
+    <ClCompile Include="src\entry.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="src\renderer\graphics.cpp">
+      <Filter>src\renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="src\renderer\ui\ui.cpp">
+      <Filter>src\renderer\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\cpr\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\addons\TextEditor.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_dx11.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_win32.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\luau\Ast\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\luau\Bytecode\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\luau\Common\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\luau\Compiler\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\luau\VM\src\*.cpp">
+      <Filter>third_party</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\client\env\env.hpp">
+      <Filter>src\client\env</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\hooks\hooks.hpp">
+      <Filter>src\client\env\hooks</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\actor\actor.hpp">
+      <Filter>src\client\env\libs\actor</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\bit\bit.hpp">
+      <Filter>src\client\env\libs\bit</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\cache\cache.hpp">
+      <Filter>src\client\env\libs\cache</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\closures\closures.hpp">
+      <Filter>src\client\env\libs\closures</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\crypt\crypt.hpp">
+      <Filter>src\client\env\libs\crypt</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\crypt\helpers\sha3.hpp">
+      <Filter>src\client\env\libs\crypt\helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\debug\debug.hpp">
+      <Filter>src\client\env\libs\debug</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\drawing\drawing.hpp">
+      <Filter>src\client\env\libs\drawing</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\drawing\helpers\immediate.hpp">
+      <Filter>src\client\env\libs\drawing\helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\file_dialog\file_dialog.hpp">
+      <Filter>src\client\env\libs\file_dialog</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\filesystem\filesystem.hpp">
+      <Filter>src\client\env\libs\filesystem</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\http\helpers\gzip.hpp">
+      <Filter>src\client\env\libs\http\helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\http\http.hpp">
+      <Filter>src\client\env\libs\http</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\input\input.hpp">
+      <Filter>src\client\env\libs\input</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\instance\instance.hpp">
+      <Filter>src\client\env\libs\instance</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\lua_state_proxy\lua_state_proxy.hpp">
+      <Filter>src\client\env\libs\lua_state_proxy</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\metatable\metatable.hpp">
+      <Filter>src\client\env\libs\metatable</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\misc\misc.hpp">
+      <Filter>src\client\env\libs\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\misc\decompiler_options.hpp">
+      <Filter>src\client\env\libs\misc</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\oth\oth.hpp">
+      <Filter>src\client\env\libs\oth</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\raknet\raknet.hpp">
+      <Filter>src\client\env\libs\raknet</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\rconsole\rconsole.hpp">
+      <Filter>src\client\env\libs\rconsole</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\reflection\reflection.hpp">
+      <Filter>src\client\env\libs\reflection</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\regex\regex.hpp">
+      <Filter>src\client\env\libs\regex</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\script\helpers\core_anchors.hpp">
+      <Filter>src\client\env\libs\script\helpers</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\script\script.hpp">
+      <Filter>src\client\env\libs\script</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\signals\signals.hpp">
+      <Filter>src\client\env\libs\signals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\libs\websocket\websocket.hpp">
+      <Filter>src\client\env\libs\websocket</Filter>
+    </ClInclude>
+    <ClInclude Include="src\client\env\yielding\yielding.hpp">
+      <Filter>src\client\env\yielding</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\communication\communication.hpp">
+      <Filter>src\core\communication</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\decompiler	ovek.hpp">
+      <Filter>src\core\decompiler</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\diagnostics\crash_handler.hpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\diagnostics\health.hpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\diagnostics\log.hpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\diagnostics\secure_file.hpp">
+      <Filter>src\core\diagnostics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\roblox\version_guard.hpp">
+      <Filter>src\core\roblox</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\execution\execution.hpp">
+      <Filter>src\core\execution</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\globals.hpp">
+      <Filter>src\core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\roblox\offsets\client.hpp">
+      <Filter>src\core\roblox\offsets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\roblox\offsets\fflags.hpp">
+      <Filter>src\core\roblox\offsets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\roblox\offsets\update.hpp">
+      <Filter>src\core\roblox\offsets</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\roblox\security\xorstr.hpp">
+      <Filter>src\core\roblox\security</Filter>
+    </ClInclude>
+    <ClInclude Include="src\core\scheduler\scheduler.hpp">
+      <Filter>src\core\scheduler</Filter>
+    </ClInclude>
+    <ClInclude Include="src\handler\tp_handler.hpp">
+      <Filter>src\handler</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\anti_afk.hpp">
+      <Filter>src\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\graphics.hpp">
+      <Filter>src\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\render_chain.hpp">
+      <Filter>src\renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\ui\solar_icons.hpp">
+      <Filter>src\renderer\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\ui\monaco_host.hpp">
+      <Filter>src\renderer\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\renderer\ui\ui.hpp">
+      <Filter>src\renderer\ui</Filter>
+    </ClInclude>
+    <ClInclude Include="src\utils\utils.hpp">
+      <Filter>src\utils</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\cpp-httplib\httplib.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\addons\TextEditor.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui_internal.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\nlohmann\json.hpp">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\zstd\include\zstd\xxhash.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\zstd\include\zstd\zstd.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\luau\**\*.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\cpr\include\cpr\*.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\curl\include\curl\*.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\mbedtls\include\mbedtls\*.h">
+      <Filter>third_party</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

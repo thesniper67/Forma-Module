@@ -1,0 +1,31 @@
+BasedOnStyle: Microsoft
+Language: Cpp
+Standard: c++20
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 120
+BreakBeforeBraces: Allman
+PointerAlignment: Left
+NamespaceIndentation: None
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"(client|core|handler|renderer|utils)/'
+    Priority: 1
+  - Regex: '^"'
+    Priority: 2
+  - Regex: '^<[Ww]insock2\.h>$'
+    Priority: 3
+  - Regex: '^<[Ww]indows\.h>$'
+    Priority: 4
+  - Regex: '^<.*\.(h|hpp)>$'
+    Priority: 5
+  - Regex: '^<[^>]+>$'
+    Priority: 6
+AccessModifierOffset: -2
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SpaceAfterCStyleCast: false
+FixNamespaceComments: true

@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{144f4a4d-ffe7-4400-b844-485126a6ad2e}</ProjectGuid>
+    <RootNamespace>Forma</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>Forma</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="third_party\third_party.props" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="third_party\third_party.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros">
+    <ModuleInfoHeader>$(MSBuildProjectDirectory)\src\core\module_info.hpp</ModuleInfoHeader>
+    <FormaVersion Condition="'$(FormaVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ModuleInfoHeader)')), '#define FORMA_VERSION &quot;([^&quot;]+)&quot;').Groups[1].Value)</FormaVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)'=='x64'">
+    <TargetName>Module</TargetName>
+    <TargetExt>.dll</TargetExt>
+    <OutDir>$(ProjectDir)build\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)build\obj\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <PropertyGroup Label="Vcpkg" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <VcpkgUseStatic>true</VcpkgUseStatic>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;YUBXMODULE_EXPORTS;_WINDOWS;_USRDLL;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;FORMA_VERSION="$(FormaVersion)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party\webview2\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>ntdll.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ImportLibrary>$(IntDir)$(TargetName).lib</ImportLibrary>
+      <ProgramDatabaseFile>$(IntDir)$(TargetName).pdb</ProgramDatabaseFile>
+      <GenerateMapFile>true</GenerateMapFile>
+      <MapFileName>$(IntDir)$(TargetName).map</MapFileName>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;YUBXMODULE_EXPORTS;_WINDOWS;_USRDLL;WIN32_LEAN_AND_MEAN;_CRT_SECURE_NO_WARNINGS;FORMA_VERSION="$(FormaVersion)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)third_party\webview2\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <EnableUAC>false</EnableUAC>
+      <AdditionalDependencies>ntdll.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\client\env\env.cpp" />
+    <ClCompile Include="src\client\env\hooks\hooks.cpp" />
+    <ClCompile Include="src\client\env\libs\actor\actor.cpp" />
+    <ClCompile Include="src\client\env\libs\bit\bit.cpp" />
+    <ClCompile Include="src\client\env\libs\cache\cache.cpp" />
+    <ClCompile Include="src\client\env\libs\closures\closures.cpp" />
+    <ClCompile Include="src\client\env\libs\closures\helpers\hook_engine.cpp" />
+    <ClCompile Include="src\client\env\libs\crypt\crypt.cpp" />
+    <ClCompile Include="src\client\env\libs\debug\debug.cpp" />
+    <ClCompile Include="src\client\env\libs\drawing\drawing.cpp" />
+    <ClCompile Include="src\client\env\libs\drawing\helpers\drawfont.cpp" />
+    <ClCompile Include="src\client\env\libs\drawing\helpers\immediate.cpp" />
+    <ClCompile Include="src\client\env\libs\emu\emu.cpp" />
+    <ClCompile Include="src\client\env\libs\file_dialog\file_dialog.cpp" />
+    <ClCompile Include="src\client\env\libs\filesystem\filesystem.cpp" />
+    <ClCompile Include="src\client\env\libs\http\helpers\gzip.cpp" />
+    <ClCompile Include="src\client\env\libs\http\http.cpp" />
+    <ClCompile Include="src\client\env\libs\input\input.cpp" />
+    <ClCompile Include="src\client\env\libs\instance\instance.cpp" />
+    <ClCompile Include="src\client\env\libs\lua_state_proxy\lua_state_proxy.cpp" />
+    <ClCompile Include="src\client\env\libs\metatable\metatable.cpp" />
+    <ClCompile Include="src\client\env\libs\misc\misc.cpp" />
+    <ClCompile Include="src\client\env\libs\net\net.cpp" />
+    <ClCompile Include="src\client\env\libs\luaui\luaui.cpp" />
+    <ClCompile Include="src\client\env\libs\oth\oth.cpp" />
+    <ClCompile Include="src\client\env\libs\raknet\raknet.cpp" />
+    <ClCompile Include="src\client\env\libs\rconsole\rconsole.cpp" />
+    <ClCompile Include="src\client\env\libs\reflection\reflection.cpp" />
+    <ClCompile Include="src\client\env\libs\regex\regex.cpp" />
+    <ClCompile Include="src\client\env\libs\script\disasm.cpp" />
+    <ClCompile Include="src\client\env\libs\script\helpers\core_anchors.cpp" />
+    <ClCompile Include="src\client\env\libs\script\script.cpp" />
+    <ClCompile Include="src\client\env\libs\signals\signals.cpp" />
+    <ClCompile Include="src\client\env\libs\websocket\websocket.cpp" />
+    <ClCompile Include="src\client\env\yielding\yielding.cpp" />
+    <ClCompile Include="src\core\autoexec\autoexec.cpp" />
+    <ClCompile Include="src\core\communication\communication.cpp" />
+    <ClCompile Include="src\core\diagnostics\crash_handler.cpp" />
+    <ClCompile Include="src\core\diagnostics\health.cpp" />
+    <ClCompile Include="src\core\embed\embedded_scripts.cpp" />
+    <ClCompile Include="src\core\trust\build_identity.cpp" />
+    <ClCompile Include="src\core\trust\pe_marker.cpp" />
+    <ClCompile Include="src\core\trust\signature.cpp" />
+    <ClCompile Include="src\core\decompiler\tovek.cpp" />
+    <ClCompile Include="src\core\diagnostics\log.cpp" />
+    <ClCompile Include="src\core\diagnostics\secure_file.cpp" />
+    <ClCompile Include="src\core\roblox\version_guard.cpp" />
+    <ClCompile Include="src\core\emulator\emu_bridge.cpp" />
+    <ClCompile Include="src\core\execution\execution.cpp" />
+    <ClCompile Include="src\core\features\feature_gates.cpp" />
+    <ClCompile Include="src\core\instances\instance_manager.cpp" />
+    <ClCompile Include="src\core\bridge\bridge.cpp" />
+    <ClCompile Include="src\core\mcp\mcp_server.cpp" />
+    <ClCompile Include="src\core\scheduler\scheduler.cpp" />
+    <ClCompile Include="src\core\updater\updater.cpp" />
+    <ClCompile Include="src\entry.cpp" />
+    <ClCompile Include="src\renderer\graphics.cpp" />
+    <ClCompile Include="src\renderer\ui\ui.cpp" />
+    <ClCompile Include="src\renderer\ui\monaco_host.cpp" />
+    <ClCompile Include="third_party\cpr\src\*.cpp" />
+    <ClCompile Include="third_party\imgui\addons\TextEditor.cpp" />
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_dx11.cpp" />
+    <ClCompile Include="third_party\imgui\backends\imgui_impl_win32.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="third_party\luau\Ast\src\*.cpp" />
+    <ClCompile Include="third_party\luau\Bytecode\src\*.cpp" />
+    <ClCompile Include="third_party\luau\Common\src\*.cpp" />
+    <ClCompile Include="third_party\luau\Compiler\src\*.cpp" />
+    <ClCompile Include="third_party\luau\VM\src\*.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\client\env\env.hpp" />
+    <ClInclude Include="src\client\env\hooks\hooks.hpp" />
+    <ClInclude Include="src\client\env\libs\actor\actor.hpp" />
+    <ClInclude Include="src\client\env\libs\bit\bit.hpp" />
+    <ClInclude Include="src\client\env\libs\cache\cache.hpp" />
+    <ClInclude Include="src\client\env\libs\closures\closures.hpp" />
+    <ClInclude Include="src\client\env\libs\crypt\crypt.hpp" />
+    <ClInclude Include="src\client\env\libs\crypt\helpers\sha3.hpp" />
+    <ClInclude Include="src\client\env\libs\debug\debug.hpp" />
+    <ClInclude Include="src\client\env\libs\drawing\drawing.hpp" />
+    <ClInclude Include="src\client\env\libs\drawing\helpers\drawfont.hpp" />
+    <ClInclude Include="src\client\env\libs\drawing\helpers\immediate.hpp" />
+    <ClInclude Include="src\client\env\libs\file_dialog\file_dialog.hpp" />
+    <ClInclude Include="src\client\env\libs\filesystem\filesystem.hpp" />
+    <ClInclude Include="src\client\env\libs\http\helpers\gzip.hpp" />
+    <ClInclude Include="src\client\env\libs\http\http.hpp" />
+    <ClInclude Include="src\client\env\libs\input\input.hpp" />
+    <ClInclude Include="src\client\env\libs\instance\instance.hpp" />
+    <ClInclude Include="src\client\env\libs\lua_state_proxy\lua_state_proxy.hpp" />
+    <ClInclude Include="src\core\module_info.hpp" />
+    <ClInclude Include="src\core\embed\embedded_scripts.hpp" />
+    <ClInclude Include="src\core\trust\build_identity.hpp" />
+    <ClInclude Include="src\core\trust\forma_pubkey.hpp" />
+    <ClInclude Include="src\core\trust\pe_marker.hpp" />
+    <ClInclude Include="src\core\trust\signature.hpp" />
+    <ClInclude Include="src\core\updater\updater.hpp" />
+    <ClInclude Include="src\client\env\libs\metatable\metatable.hpp" />
+    <ClInclude Include="src\client\env\libs\misc\misc.hpp" />
+    <ClInclude Include="src\client\env\libs\misc\decompiler_options.hpp" />
+    <ClInclude Include="src\client\env\libs\luaui\luaui.hpp" />
+    <ClInclude Include="src\client\env\libs\oth\oth.hpp" />
+    <ClInclude Include="src\client\env\libs\raknet\raknet.hpp" />
+    <ClInclude Include="src\client\env\libs\rconsole\rconsole.hpp" />
+    <ClInclude Include="src\client\env\libs\reflection\reflection.hpp" />
+    <ClInclude Include="src\client\env\libs\regex\regex.hpp" />
+    <ClInclude Include="src\client\env\libs\script\disasm.hpp" />
+    <ClInclude Include="src\client\env\libs\script\helpers\core_anchors.hpp" />
+    <ClInclude Include="src\client\env\libs\script\script.hpp" />
+    <ClInclude Include="src\client\env\libs\signals\signals.hpp" />
+    <ClInclude Include="src\client\env\libs\websocket\websocket.hpp" />
+    <ClInclude Include="src\client\env\yielding\yielding.hpp" />
+    <ClInclude Include="src\core\autoexec\autoexec.hpp" />
+    <ClInclude Include="src\core\communication\communication.hpp" />
+    <ClInclude Include="src\core\diagnostics\crash_handler.hpp" />
+    <ClInclude Include="src\core\diagnostics\health.hpp" />
+    <ClInclude Include="src\core\decompiler\tovek.hpp" />
+    <ClInclude Include="src\core\diagnostics\log.hpp" />
+    <ClInclude Include="src\core\diagnostics\secure_file.hpp" />
+    <ClInclude Include="src\core\roblox\version_guard.hpp" />
+    <ClInclude Include="src\core\emulator\emu_api.hpp" />
+    <ClInclude Include="src\core\emulator\emu_bridge.hpp" />
+    <ClInclude Include="src\core\execution\execution.hpp" />
+    <ClInclude Include="src\core\execution\execution_types.hpp" />
+    <ClInclude Include="src\core\features\feature_gates.hpp" />
+    <ClInclude Include="src\core\globals.hpp" />
+    <ClInclude Include="src\core\instances\instance_manager.hpp" />
+    <ClInclude Include="src\core\bridge\bridge.hpp" />
+    <ClInclude Include="src\core\mcp\mcp_server.hpp" />
+    <ClInclude Include="src\core\roblox\offsets\client.hpp" />
+    <ClInclude Include="src\core\roblox\offsets\fflags.hpp" />
+    <ClInclude Include="src\core\roblox\offsets\update.hpp" />
+    <ClInclude Include="src\core\roblox\security\xorstr.hpp" />
+    <ClInclude Include="src\core\scheduler\scheduler.hpp" />
+    <ClInclude Include="src\handler\tp_handler.hpp" />
+    <ClInclude Include="src\renderer\anti_afk.hpp" />
+    <ClInclude Include="src\renderer\graphics.hpp" />
+    <ClInclude Include="src\renderer\render_chain.hpp" />
+    <ClInclude Include="src\renderer\ui\solar_icons.hpp" />
+    <ClInclude Include="src\renderer\ui\monaco_host.hpp" />
+    <ClInclude Include="src\renderer\ui\ui.hpp" />
+    <ClInclude Include="src\utils\utils.hpp" />
+    <ClInclude Include="third_party\cpp-httplib\httplib.h" />
+    <ClInclude Include="third_party\imgui\addons\TextEditor.h" />
+    <ClInclude Include="third_party\imgui\imgui.h" />
+    <ClInclude Include="third_party\imgui\imgui_internal.h" />
+    <ClInclude Include="third_party\nlohmann\json.hpp" />
+    <ClInclude Include="third_party\zstd\include\zstd\xxhash.h" />
+    <ClInclude Include="third_party\zstd\include\zstd\zstd.h" />
+    <ClInclude Include="third_party\luau\**\*.h" />
+    <ClInclude Include="third_party\cpr\include\cpr\*.h" />
+    <ClInclude Include="third_party\curl\include\curl\*.h" />
+    <ClInclude Include="third_party\mbedtls\include\mbedtls\*.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <Library Include="third_party\cpr\lib\cpr.lib" />
+    <Library Include="third_party\curl\lib\libcurl_release.lib" />
+    <Library Include="third_party\tovek\tovek_ffi.lib" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="monaco_bundle.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="GenerateBuildWatermark" BeforeTargets="ClCompile">
+    <Exec Command="py -3 &quot;$(ProjectDir)tools\gen_build_watermark.py&quot;" />
+  </Target>
+  <Target Name="DeployThirdPartyLicenses" AfterTargets="Build" Condition="'$(Platform)'=='x64'">
+    <Copy SourceFiles="$(ProjectDir)third_party\tovek\LICENSE.txt" DestinationFiles="$(OutDir)Tovek-LICENSE.txt" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

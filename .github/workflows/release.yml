@@ -1,0 +1,259 @@
+name: Build & Release Module.dll
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+    paths-ignore:
+      - "**.md"
+      - ".clang-format"
+      - "LICENSE"
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional semver override (e.g. 1.1.0). Leave empty to auto-increment from latest git tag."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check version file changed
+        id: check_version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch" -or "$env:GITHUB_REF_TYPE" -eq "tag") {
+            "should_release=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "Manual dispatch or tag push detected. Release enabled."
+            exit 0
+          }
+
+          $before = "${{ github.event.before }}"
+          if ($before -match '^0+$' -or -not $before) {
+            $changed = git diff-tree --no-commit-id --name-only -r HEAD
+          } else {
+            $changed = git diff --name-only $before HEAD
+          }
+
+          Write-Host "Changed files:"
+          $changed | ForEach-Object { Write-Host " - $_" }
+
+          $headerChanged = $changed | Where-Object { $_ -imatch '(^|/)module_info\.hpp$' }
+
+          if ($headerChanged) {
+            Write-Host "module_info.hpp changed. Release enabled."
+            "should_release=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Host "module_info.hpp not updated. Skipping release."
+            "should_release=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Resolve dynamic version
+        id: version
+        shell: pwsh
+        run: |
+          $override = "${{ github.event.inputs.version }}".Trim().TrimStart('v')
+          if ($override) {
+            $ver = $override
+          }
+          elseif ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -match '^v?(\d+\.\d+\.\d+.*)$') {
+            $ver = $Matches[1]
+          }
+          else {
+            # Single source of truth for the default version is module_info.hpp;
+            # Forma.vcxproj derives its FormaVersion default from the same header.
+            $header = Get-Content "src/core/module_info.hpp" -Raw
+            if ($header -match '#define\s+FORMA_VERSION\s+"([^"]+)"') {
+              $ver = $Matches[1].Trim()
+            }
+            else {
+              throw "Could not find FORMA_VERSION in src/core/module_info.hpp"
+            }
+          }
+
+          $tag = "v$ver"
+          Write-Host "Resolved version: $ver (tag: $tag)"
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run deterministic smoke checks
+        shell: pwsh
+        run: python tools/ci_smoke.py
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Module.dll (Release|x64)
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          msbuild "Forma.sln" `
+            /p:Configuration=Release `
+            /p:Platform=x64 `
+            /p:FormaVersion="$ver" `
+            /m /nologo /v:minimal
+
+      - name: Sign release module
+        shell: pwsh
+        env:
+          FORMA_SIGNING_KEY: ${{ secrets.FORMA_SIGNING_KEY }}
+          FORMA_REQUIRE_SIGNING: ${{ steps.check_version.outputs.should_release }}
+        run: |
+          python -m pip install --quiet cryptography
+          $outDir = "build/bin/x64/Release"
+          python tools/sign_release.py --dll "$outDir/Module.dll" --out "$outDir/Module.dll.sig"
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $outDir = "build/bin/x64/Release"
+          $stageDir = "dist/Forma-v$ver-x64"
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+          Copy-Item "$outDir/Module.dll" "$stageDir/Module.dll"
+          if (Test-Path "$outDir/Module.dll.sig") {
+            Copy-Item "$outDir/Module.dll.sig" "$stageDir/Module.dll.sig"
+          }
+          if (Test-Path "$outDir/Tovek-LICENSE.txt") {
+            Copy-Item "$outDir/Tovek-LICENSE.txt" "$stageDir/Tovek-LICENSE.txt"
+          }
+
+          $hashes = @()
+          $dllHash = (Get-FileHash "$stageDir/Module.dll" -Algorithm SHA256).Hash.ToLower()
+          $hashes += "$dllHash  Module.dll"
+          if (Test-Path "$stageDir/Module.dll.sig") {
+            $sigHash = (Get-FileHash "$stageDir/Module.dll.sig" -Algorithm SHA256).Hash.ToLower()
+            $hashes += "$sigHash  Module.dll.sig"
+          }
+          $hashes | Out-File -FilePath "$stageDir/SHA256SUMS.txt" -Encoding ascii
+
+          Compress-Archive -Path "$stageDir/*" -DestinationPath "dist/Forma-v$ver-x64.zip" -Force
+          Copy-Item "$stageDir/Module.dll" "dist/Module.dll"
+          if (Test-Path "$stageDir/Module.dll.sig") {
+            Copy-Item "$stageDir/Module.dll.sig" "dist/Module.dll.sig"
+          }
+          if (Test-Path "$stageDir/Tovek-LICENSE.txt") {
+            Copy-Item "$stageDir/Tovek-LICENSE.txt" "dist/Tovek-LICENSE.txt"
+          }
+          Copy-Item "$stageDir/SHA256SUMS.txt" "dist/SHA256SUMS.txt"
+
+          Get-ChildItem dist | Format-Table Name, Length -AutoSize
+
+      - name: Attest build provenance
+        if: github.event_name != 'pull_request'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/Module.dll
+            dist/Forma-v${{ steps.version.outputs.version }}-x64.zip
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forma-v${{ steps.version.outputs.version }}-x64
+          path: |
+            dist/Module.dll
+            dist/Module.dll.sig
+            dist/Tovek-LICENSE.txt
+            dist/Forma-v${{ steps.version.outputs.version }}-x64.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Generate release notes
+        if: github.event_name != 'pull_request' && steps.check_version.outputs.should_release == 'true'
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $prevTag = git tag --list "v[0-9]*.[0-9]*" --sort=-v:refname |
+            Where-Object { $_ -ne $tag } |
+            Select-Object -First 1
+
+          $range = if ($prevTag) { "$prevTag..HEAD" } else { "HEAD" }
+          $repo = "${{ github.repository }}"
+          $rawCommits = git log $range --first-parent --pretty=format:"%h%x1f%s%x1f%b%x1e"
+          $recSep = [char[]]@([char]0x1e)
+          $unitSep = [char[]]@([char]0x1f)
+          $entries = ($rawCommits -join "`n").Split($recSep, [System.StringSplitOptions]::RemoveEmptyEntries)
+
+          $lines = @()
+          foreach ($entry in $entries) {
+            $trimmed = $entry.Trim()
+            if (-not $trimmed) { continue }
+            $parts = $trimmed.Split($unitSep, 3)
+            if ($parts.Length -lt 2) { continue }
+            $sha = $parts[0].Trim()
+            $subject = $parts[1].Trim()
+            $bodyText = if ($parts.Length -ge 3) { $parts[2].Trim() } else { "" }
+
+            if ($subject -match '^style:\s*auto-format') { continue }
+            if ($subject -match '^chore:\s*bump version') { continue }
+
+            if ($subject -match '^Merge pull request #(\d+) from ') {
+              $prNum = $Matches[1]
+              $prTitle = ($bodyText -split "`r?`n" | Where-Object { $_.Trim() -ne "" } | Select-Object -First 1)
+              if (-not $prTitle) { $prTitle = $subject }
+              $lines += "- $prTitle (#$prNum)"
+            } else {
+              $lines += "- $subject (``$sha``)"
+            }
+          }
+
+          $notesPath = "dist/RELEASE_NOTES.md"
+          $out = @("## Updates", "")
+          if ($lines.Count -gt 0) {
+            $out += $lines
+          } else {
+            $out += "- Maintenance and stability updates"
+          }
+          if ($prevTag) {
+            $out += ""
+            $out += "**Full Changelog**: https://github.com/$repo/compare/$prevTag...$tag"
+          }
+
+          $out -join "`n" | Out-File -FilePath $notesPath -Encoding utf8
+          Write-Host "Generated release notes (range=$range, entries=$($lines.Count)):"
+          Get-Content $notesPath
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request' && steps.check_version.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Forma ${{ steps.version.outputs.tag }}
+          body_path: dist/RELEASE_NOTES.md
+          generate_release_notes: false
+          make_latest: true
+          files: |
+            dist/Module.dll
+            dist/Module.dll.sig
+            dist/Tovek-LICENSE.txt
+            dist/Forma-v${{ steps.version.outputs.version }}-x64.zip
+            dist/SHA256SUMS.txt

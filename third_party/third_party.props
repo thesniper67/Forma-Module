@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <ThirdPartyDir>$(ProjectDir)third_party\</ThirdPartyDir>
+    <ExternalIncludePath>$(ThirdPartyDir)luau\Common\include;$(ThirdPartyDir)luau\Ast\src;$(ThirdPartyDir)luau\VM\include;$(ThirdPartyDir)luau\VM\src;$(ThirdPartyDir)luau\Bytecode\include;$(ThirdPartyDir)luau\Compiler\include;$(ThirdPartyDir)luau;$(ThirdPartyDir)cpr\include;$(ThirdPartyDir)curl\include;$(ThirdPartyDir)zstd\include;$(ThirdPartyDir)imgui;$(ThirdPartyDir)mbedtls\include;$(ThirdPartyDir);$(ExternalIncludePath)</ExternalIncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>cpr.lib;libcurl_release.lib;mbedcrypto.lib;Ws2_32.lib;Wldap32.lib;Normaliz.lib;Crypt32.lib;d3d11.lib;dxgi.lib;zstd_static.lib;Winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ThirdPartyDir)curl\lib;$(ThirdPartyDir)cpr\lib;$(ThirdPartyDir)zstd\lib;$(ThirdPartyDir)mbedtls\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+</Project>
