@@ -2,14 +2,8 @@ name: Build & Release Module.dll
 
 on:
   push:
-    branches:
-      - master
     tags:
       - "v*"
-    paths-ignore:
-      - "**.md"
-      - ".clang-format"
-      - "LICENSE"
   pull_request:
     branches:
       - master
