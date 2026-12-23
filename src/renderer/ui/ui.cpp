@@ -523,13 +523,17 @@ static const char* script_sources[] = {
      "end)"),
     ("loadstring(game:HttpGetAsync(\"https://github.com/Proton-Utilities/Myriad/releases/latest/download/"
      "myriad.luau\"))()"),
-    ("getgenv().sUNCDebug = {[\"printcheckpoints\"] = false, [\"delaybetweentests\"] = 0, [\"printtesttimetaken\"] = "
-     "false} loadstring(game:HttpGet(\"https://script.sunc.su/\"))()"),
+    ("task.spawn(function() local P=game:GetService(\"Players\") local L=P.LocalPlayer while not L do task.wait(0.25) L=P.LocalPlayer end "
+     "while not (L.Character and L.Character:FindFirstChild(\"Animate\")) do task.wait(0.25) end task.wait(1) "
+     "getgenv().sUNCDebug = {[\"printcheckpoints\"] = false, [\"delaybetweentests\"] = 0, [\"printtesttimetaken\"] = false} "
+     "loadstring(game:HttpGet(\"https://script.sunc.su/\"))() end)"),
     ("loadstring(game:HttpGet(\"https://raw.githubusercontent.com/Wortexios/CobaltSpy/refs/heads/main/Cobalt\"))()"),
     ("loadstring(game:HttpGet(\"https://raw.githubusercontent.com/infyiff/backup/main/dex.lua\"))()"),
     ("loadstring(game:HttpGet(\"https://raw.githubusercontent.com/GmilerlolYT/ExecutorTester/refs/heads/main/"
      "Hi\"))()"),
-    ("loadstring(game:HttpGet(\"https://github.com/alyssagithub/debUNC/raw/main/debUNC.luau\"))()"),
+    ("task.spawn(function() local P=game:GetService(\"Players\") local L=P.LocalPlayer while not L do task.wait(0.25) L=P.LocalPlayer end "
+     "while not (L.Character and L.Character:FindFirstChild(\"Animate\")) do task.wait(0.25) end task.wait(1) "
+     "loadstring(game:HttpGet(\"https://github.com/alyssagithub/debUNC/raw/main/debUNC.luau\"))() end)"),
     ("loadstring(game:HttpGet(\"https://thoroughtest.lol/script\"))()")};
 
 namespace
