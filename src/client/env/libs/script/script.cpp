@@ -531,9 +531,38 @@ int getscriptbytecode(lua_State* L)
 
     if (!decoded || bytecode.empty())
     {
+        lua_getfield(L, 1, ("Source"));
+        if (lua_isstring(L, -1))
+        {
+            size_t len = 0;
+            const char* src = lua_tolstring(L, -1, &len);
+            if (src && len > 0)
+            {
+                try
+                {
+                    std::string compiled = Luau::compile(std::string(src, len), {}, {});
+                    if (!compiled.empty() && LooksLikeBytecode(compiled))
+                    {
+                        compiled[0] = static_cast<char>(LBC_VERSION_TARGET);
+                        bytecode = std::move(compiled);
+                    }
+                }
+                catch (...)
+                {
+                }
+            }
+        }
+        lua_pop(L, 1);
+    }
+
+    if (bytecode.empty())
+    {
         lua_pushnil(L);
         return 1;
     }
+
+    if (static_cast<unsigned char>(bytecode[0]) > 10)
+        bytecode[0] = static_cast<char>(6);
 
     lua_pushlstring(L, bytecode.data(), bytecode.size());
     return 1;
