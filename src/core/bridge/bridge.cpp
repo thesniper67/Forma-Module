@@ -1206,17 +1206,21 @@ void HandlePost(const httplib::Request& req, httplib::Response& res)
 
 void ServerLoopOnce()
 {
-    const std::string token = GenerateToken();
-    {
-        std::lock_guard<std::mutex> lock(g_tokenMutex);
-        g_token = token;
-    }
-
     auto server = std::make_unique<httplib::Server>();
     server->new_task_queue = [] { return new httplib::ThreadPool(8); };
     server->set_payload_max_length(112 * 1024 * 1024);
     server->set_read_timeout(30, 0);
     server->set_write_timeout(30, 0);
+    // Windows SO_REUSEADDR lets every Roblox instance bind the same port, so
+    // multiple instances all claimed 6970 and the UI talked to the wrong one
+    // (401 Unauthorized). Exclusive bind gives each instance its own port.
+    server->set_socket_options([](auto sock) {
+#ifdef _WIN32
+        httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+#else
+        httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+#endif
+    });
     server->Post("/bridge", HandlePost);
 
     unsigned short bound = 0;
@@ -1234,8 +1238,10 @@ void ServerLoopOnce()
         return;
     }
 
+    const std::string token = GenerateToken();
     {
         std::lock_guard<std::mutex> lock(g_tokenMutex);
+        g_token = token;
         g_server = std::move(server);
     }
     g_port.store(bound);
