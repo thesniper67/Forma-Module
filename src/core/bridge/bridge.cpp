@@ -1206,29 +1206,30 @@ void HandlePost(const httplib::Request& req, httplib::Response& res)
 
 void ServerLoopOnce()
 {
-    auto server = std::make_unique<httplib::Server>();
-    server->new_task_queue = [] { return new httplib::ThreadPool(8); };
-    server->set_payload_max_length(112 * 1024 * 1024);
-    server->set_read_timeout(30, 0);
-    server->set_write_timeout(30, 0);
-    // Windows SO_REUSEADDR lets every Roblox instance bind the same port, so
-    // multiple instances all claimed 6970 and the UI talked to the wrong one
-    // (401 Unauthorized). Exclusive bind gives each instance its own port.
-    server->set_socket_options([](auto sock) {
-#ifdef _WIN32
-        httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
-#else
-        httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
-#endif
-    });
-    server->Post("/bridge", HandlePost);
-
+    // bind_to_port() decommissions the server after one failed bind, so each
+    // port attempt needs a fresh Server. Exclusive bind keeps every Roblox
+    // instance on its own port instead of all claiming 6970.
+    std::unique_ptr<httplib::Server> server;
     unsigned short bound = 0;
     for (unsigned short port = 6970; port <= 6984; ++port)
     {
-        if (server->bind_to_port("127.0.0.1", port))
+        auto candidate = std::make_unique<httplib::Server>();
+        candidate->new_task_queue = [] { return new httplib::ThreadPool(8); };
+        candidate->set_payload_max_length(112 * 1024 * 1024);
+        candidate->set_read_timeout(30, 0);
+        candidate->set_write_timeout(30, 0);
+        candidate->set_socket_options([](auto sock) {
+#ifdef _WIN32
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+#else
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+#endif
+        });
+        candidate->Post("/bridge", HandlePost);
+        if (candidate->bind_to_port("127.0.0.1", port))
         {
             bound = port;
+            server = std::move(candidate);
             break;
         }
     }
