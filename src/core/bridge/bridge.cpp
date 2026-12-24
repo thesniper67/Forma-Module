@@ -1218,13 +1218,15 @@ void ServerLoopOnce()
         candidate->set_payload_max_length(112 * 1024 * 1024);
         candidate->set_read_timeout(30, 0);
         candidate->set_write_timeout(30, 0);
-        candidate->set_socket_options([](auto sock) {
+        candidate->set_socket_options(
+            [](auto sock)
+            {
 #ifdef _WIN32
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+                httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
 #else
-            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+                httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
 #endif
-        });
+            });
         candidate->Post("/bridge", HandlePost);
         if (candidate->bind_to_port("127.0.0.1", port))
         {
