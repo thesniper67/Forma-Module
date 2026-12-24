@@ -199,22 +199,10 @@ static const std::unordered_set<std::string_view> blocked_services(blocked_servi
                                                                    blocked_service_names.end());
 
 static const std::unordered_map<std::string_view, std::unordered_set<std::string_view>> kBlockedServiceMethods = {
-    {"AccountService",
-     {"GetCredentialsHeaders", "GetDeviceAccessToken", "GetDeviceIntegrityToken", "GetDeviceIntegrityTokenYield",
-      "MagicLogin"}},
-    {"AvatarEditorService",
-     {"NoPromptApplyProfileConfiguration", "NoPromptCreateOutfit", "NoPromptDeleteOutfit", "NoPromptRenameOutfit",
-      "NoPromptSaveAvatar", "NoPromptSaveAvatarThumbnailCustomization", "NoPromptSetFavorite", "NoPromptUpdateOutfit",
-      "PerformCreateOutfitWithDescription", "PerformDeleteOutfit", "PerformRenameOutfit",
-      "PerformSaveAvatarWithDescription", "PerformSetFavorite", "PerformUpdateOutfit", "SetAllowInventoryReadAccess"}},
-    {"BrowserService",
-     {"EmitHybridEvent", "ExecuteJavaScript", "OpenBrowserWindow", "OpenNativeOverlay", "ReturnToJavaScript",
-      "SendCommand"}},
-    {"CaptureService",
-     {"CreatePostAsync", "DeleteCapture", "DeleteCapturesAsync", "DeleteVideoCapture", "DeleteVideoCaptureAsync",
-      "GetCaptureFilePathAsync", "GetCaptureUploadDataAsync", "RetrieveCaptures", "SaveCaptureObjectToExternalStorage",
-      "SaveCaptureToExternalStorage", "SaveCapturesToExternalStorageAsync", "SaveScreenshotCapture",
-      "SaveVideoCaptureToExternalStorage", "UploadCaptureAndPostMoment", "UploadPostAsync"}},
+    {"AccountService", {"GetCredentialsHeaders", "GetDeviceAccessToken", "GetDeviceIntegrityToken", "GetDeviceIntegrityTokenYield", "MagicLogin"}},
+    {"AvatarEditorService", {"NoPromptApplyProfileConfiguration", "NoPromptCreateOutfit", "NoPromptDeleteOutfit", "NoPromptRenameOutfit", "NoPromptSaveAvatar", "NoPromptSaveAvatarThumbnailCustomization", "NoPromptSetFavorite", "NoPromptUpdateOutfit", "PerformCreateOutfitWithDescription", "PerformDeleteOutfit", "PerformRenameOutfit", "PerformSaveAvatarWithDescription", "PerformSetFavorite", "PerformUpdateOutfit", "SetAllowInventoryReadAccess"}},
+    {"BrowserService", {"EmitHybridEvent", "ExecuteJavaScript", "OpenBrowserWindow", "OpenNativeOverlay", "ReturnToJavaScript", "SendCommand"}},
+    {"CaptureService", {"CreatePostAsync", "DeleteCapture", "DeleteCapturesAsync", "DeleteVideoCapture", "DeleteVideoCaptureAsync", "GetCaptureFilePathAsync", "GetCaptureUploadDataAsync", "RetrieveCaptures", "SaveCaptureObjectToExternalStorage", "SaveCaptureToExternalStorage", "SaveCapturesToExternalStorageAsync", "SaveScreenshotCapture", "SaveVideoCaptureToExternalStorage", "UploadCaptureAndPostMoment", "UploadPostAsync"}},
     {"ContentProvider", {"SetBaseUrl"}},
     {"CreatorStoreService", {"PerformCreatorStorePurchase"}},
     {"DataModel", {"Load", "OpenScreenshotsFolder", "OpenVideosFolder"}},
@@ -222,47 +210,13 @@ static const std::unordered_map<std::string_view, std::unordered_set<std::string
     {"FilePickerService", {"PickFilesAsync"}},
     {"FriendsCallingService", {"StartCall"}},
     {"GuiService", {"OpenBrowserWindow", "OpenNativeOverlay"}},
-    {"HttpRbxApiService",
-     {"GetAsync", "GetAsyncFullUrl", "PostAsync", "PostAsyncFullUrl", "RequestAsync", "RequestLimitedAsync"}},
+    {"HttpRbxApiService", {"GetAsync", "GetAsyncFullUrl", "PostAsync", "PostAsyncFullUrl", "RequestAsync", "RequestLimitedAsync"}},
     {"HttpService", {"RequestInternal"}},
     {"InsertService", {"GetLocalFileContents", "LoadLocalAsset"}},
     {"LinkingService", {"OpenUrl"}},
     {"LogService", {"ExecuteScript"}},
-    {"MarketplaceService",
-     {"GetRobuxBalance",
-      "GetUserSubscriptionDetailsInternalAsync",
-      "GetUserSubscriptionPaymentHistoryAsync",
-      "PerformBulkPurchase",
-      "PerformCancelSubscription",
-      "PerformPurchase",
-      "PerformPurchaseV2",
-      "PerformSubscriptionPurchase",
-      "PerformSubscriptionPurchaseV2",
-      "PerformSubscriptionPurchaseV3Async",
-      "PerformSubscriptionPurchaseWithRobuxAsync",
-      "PrepareCollectiblesPurchase",
-      "PromptBulkPurchase",
-      "PromptBundlePurchase",
-      "PromptCancelSubscription",
-      "PromptCollectiblesPurchase",
-      "PromptGamePassPurchase",
-      "PromptNativePurchase",
-      "PromptNativePurchaseWithContext",
-      "PromptNativePurchaseWithLocalPlayer",
-      "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId",
-      "PromptNativePurchaseWithPaymentSessionId",
-      "PromptPremiumPurchase",
-      "PromptProductPurchase",
-      "PromptPurchase",
-      "PromptRobloxPurchase",
-      "PromptRobloxSubscriptionPurchase",
-      "PromptSubscriptionPurchase",
-      "PromptThirdPartyPurchase",
-      "PromptVIPServerPurchase",
-      "RedeemGamePassFreeTrial"}},
-    {"MessageBusService",
-     {"Call", "GetLast", "MakeRequest", "Publish", "PublishProtocolMethodRequest", "PublishProtocolMethodResponse",
-      "SetRequestHandler", "Subscribe", "SubscribeToProtocolMethodRequest", "SubscribeToProtocolMethodResponse"}},
+    {"MarketplaceService", {"GetRobuxBalance", "GetUserSubscriptionDetailsInternalAsync", "GetUserSubscriptionPaymentHistoryAsync", "PerformBulkPurchase", "PerformCancelSubscription", "PerformPurchase", "PerformPurchaseV2", "PerformSubscriptionPurchase", "PerformSubscriptionPurchaseV2", "PerformSubscriptionPurchaseV3Async", "PerformSubscriptionPurchaseWithRobuxAsync", "PrepareCollectiblesPurchase", "PromptBulkPurchase", "PromptBundlePurchase", "PromptCancelSubscription", "PromptCollectiblesPurchase", "PromptGamePassPurchase", "PromptNativePurchase", "PromptNativePurchaseWithContext", "PromptNativePurchaseWithLocalPlayer", "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId", "PromptNativePurchaseWithPaymentSessionId", "PromptPremiumPurchase", "PromptProductPurchase", "PromptPurchase", "PromptRobloxPurchase", "PromptRobloxSubscriptionPurchase", "PromptSubscriptionPurchase", "PromptThirdPartyPurchase", "PromptVIPServerPurchase", "RedeemGamePassFreeTrial"}},
+    {"MessageBusService", {"Call", "GetLast", "MakeRequest", "Publish", "PublishProtocolMethodRequest", "PublishProtocolMethodResponse", "SetRequestHandler", "Subscribe", "SubscribeToProtocolMethodRequest", "SubscribeToProtocolMethodResponse"}},
     {"OpenCloudService", {"GetApiV1", "HttpRequestAsync", "InvokeAsync"}},
     {"PermissionsService", {"SetPermissions"}},
     {"PlatformCloudStorageService", {"GetUserDataAsync", "SetUserDataAsync"}},
@@ -276,133 +230,22 @@ static const std::unordered_map<std::string_view, std::unordered_set<std::string
     {"WebViewService", {"MutateWindow", "OpenWindow", "OpenWindowV2"}},
 };
 static const std::unordered_set<std::string_view> kDangerousMethodNames = {
-    "AddCoreScriptLocal",
-    "AddToBlockList",
-    "Call",
-    "CreatePostAsync",
-    "DeleteCapture",
-    "DeleteCapturesAsync",
-    "DeleteVideoCapture",
-    "DeleteVideoCaptureAsync",
-    "EmitHybridEvent",
-    "ExecuteJavaScript",
-    "ExecuteScript",
-    "GetApiV1",
-    "GetAsync",
-    "GetAsyncFullUrl",
-    "GetCaptureFilePathAsync",
-    "GetCaptureUploadDataAsync",
-    "GetCredentialsHeaders",
-    "GetDeviceAccessToken",
-    "GetDeviceIntegrityToken",
-    "GetDeviceIntegrityTokenYield",
-    "GetLast",
-    "GetLocalFileContents",
-    "GetRobuxBalance",
-    "GetUserDataAsync",
-    "GetUserSubscriptionDetailsInternalAsync",
-    "GetUserSubscriptionPaymentHistoryAsync",
-    "HttpRequestAsync",
-    "InvokeAsync",
-    "InvokeIrisInvite",
-    "ListAsync",
-    "ListFilesInFolderAsync",
-    "Load",
-    "LoadLocalAsset",
-    "MagicLogin",
-    "MakeRequest",
-    "MutateWindow",
-    "NoPromptApplyProfileConfiguration",
-    "NoPromptCreateOutfit",
-    "NoPromptDeleteOutfit",
-    "NoPromptRenameOutfit",
-    "NoPromptSaveAvatar",
-    "NoPromptSaveAvatarThumbnailCustomization",
-    "NoPromptSetFavorite",
-    "NoPromptUpdateOutfit",
-    "OpenBrowserWindow",
-    "OpenFileInWebBrowser",
-    "OpenFolder",
-    "OpenNativeOverlay",
-    "OpenScreenshotsFolder",
-    "OpenUrl",
-    "OpenVideosFolder",
-    "OpenWindow",
-    "OpenWindowV2",
-    "PerformBulkPurchase",
-    "PerformCancelSubscription",
-    "PerformCreateOutfitWithDescription",
-    "PerformCreatorStorePurchase",
-    "PerformDeleteOutfit",
-    "PerformPurchase",
-    "PerformPurchaseV2",
-    "PerformRenameOutfit",
-    "PerformSaveAvatarWithDescription",
-    "PerformSetFavorite",
-    "PerformSubscriptionPurchase",
-    "PerformSubscriptionPurchaseV2",
-    "PerformSubscriptionPurchaseV3Async",
-    "PerformSubscriptionPurchaseWithRobuxAsync",
-    "PerformUpdateOutfit",
-    "PickFilesAsync",
-    "PostAsync",
-    "PostAsyncFullUrl",
-    "PrepareCollectiblesPurchase",
-    "PromptBulkPurchase",
-    "PromptBundlePurchase",
-    "PromptCancelSubscription",
-    "PromptCollectiblesPurchase",
-    "PromptGamePassPurchase",
-    "PromptNativePurchase",
-    "PromptNativePurchaseWithContext",
-    "PromptNativePurchaseWithLocalPlayer",
-    "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId",
-    "PromptNativePurchaseWithPaymentSessionId",
-    "PromptPremiumPurchase",
-    "PromptProductPurchase",
-    "PromptPurchase",
-    "PromptRobloxPurchase",
-    "PromptRobloxSubscriptionPurchase",
-    "PromptSubscriptionPurchase",
-    "PromptThirdPartyPurchase",
-    "PromptVIPServerPurchase",
-    "Publish",
-    "PublishProtocolMethodRequest",
-    "PublishProtocolMethodResponse",
-    "ReadAsync",
-    "RedeemGamePassFreeTrial",
-    "ReportAbuse",
-    "ReportAbuseV3",
-    "ReportAvatarAbuse",
-    "ReportChatAbuse",
-    "RequestAsync",
-    "RequestInternal",
-    "RequestLimitedAsync",
-    "RetrieveCaptures",
-    "ReturnToJavaScript",
-    "RevealFileInFolder",
-    "SaveCaptureObjectToExternalStorage",
-    "SaveCaptureToExternalStorage",
-    "SaveCapturesToExternalStorageAsync",
-    "SaveScreenshotCapture",
-    "SaveScriptProfilingData",
-    "SaveVideoCaptureToExternalStorage",
-    "SendCommand",
-    "SendUniverseChatMessageAsync",
-    "SendUniverseChatPresetAsync",
-    "SetAllowInventoryReadAccess",
-    "SetBaseUrl",
-    "SetPermissions",
-    "SetRequestHandler",
-    "SetUserDataAsync",
-    "StartCall",
-    "Subscribe",
-    "SubscribeToProtocolMethodRequest",
-    "SubscribeToProtocolMethodResponse",
-    "UpdatePlayerBlocked",
-    "UploadCaptureAndPostMoment",
-    "UploadPostAsync",
-    "WriteAsync",
+    "AddCoreScriptLocal", "AddToBlockList", "Call", "CreatePostAsync", "DeleteCapture", "DeleteCapturesAsync", "DeleteVideoCapture", "DeleteVideoCaptureAsync",
+    "EmitHybridEvent", "ExecuteJavaScript", "ExecuteScript", "GetApiV1", "GetAsync", "GetAsyncFullUrl", "GetCaptureFilePathAsync", "GetCaptureUploadDataAsync",
+    "GetCredentialsHeaders", "GetDeviceAccessToken", "GetDeviceIntegrityToken", "GetDeviceIntegrityTokenYield", "GetLast", "GetLocalFileContents", "GetRobuxBalance", "GetUserDataAsync",
+    "GetUserSubscriptionDetailsInternalAsync", "GetUserSubscriptionPaymentHistoryAsync", "HttpRequestAsync", "InvokeAsync", "InvokeIrisInvite", "ListAsync", "ListFilesInFolderAsync", "Load",
+    "LoadLocalAsset", "MagicLogin", "MakeRequest", "MutateWindow", "NoPromptApplyProfileConfiguration", "NoPromptCreateOutfit", "NoPromptDeleteOutfit", "NoPromptRenameOutfit",
+    "NoPromptSaveAvatar", "NoPromptSaveAvatarThumbnailCustomization", "NoPromptSetFavorite", "NoPromptUpdateOutfit", "OpenBrowserWindow", "OpenFileInWebBrowser", "OpenFolder", "OpenNativeOverlay",
+    "OpenScreenshotsFolder", "OpenUrl", "OpenVideosFolder", "OpenWindow", "OpenWindowV2", "PerformBulkPurchase", "PerformCancelSubscription", "PerformCreateOutfitWithDescription",
+    "PerformCreatorStorePurchase", "PerformDeleteOutfit", "PerformPurchase", "PerformPurchaseV2", "PerformRenameOutfit", "PerformSaveAvatarWithDescription", "PerformSetFavorite", "PerformSubscriptionPurchase",
+    "PerformSubscriptionPurchaseV2", "PerformSubscriptionPurchaseV3Async", "PerformSubscriptionPurchaseWithRobuxAsync", "PerformUpdateOutfit", "PickFilesAsync", "PostAsync", "PostAsyncFullUrl", "PrepareCollectiblesPurchase",
+    "PromptBulkPurchase", "PromptBundlePurchase", "PromptCancelSubscription", "PromptCollectiblesPurchase", "PromptGamePassPurchase", "PromptNativePurchase", "PromptNativePurchaseWithContext", "PromptNativePurchaseWithLocalPlayer",
+    "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId", "PromptNativePurchaseWithPaymentSessionId", "PromptPremiumPurchase", "PromptProductPurchase", "PromptPurchase", "PromptRobloxPurchase", "PromptRobloxSubscriptionPurchase", "PromptSubscriptionPurchase",
+    "PromptThirdPartyPurchase", "PromptVIPServerPurchase", "Publish", "PublishProtocolMethodRequest", "PublishProtocolMethodResponse", "ReadAsync", "RedeemGamePassFreeTrial", "ReportAbuse",
+    "ReportAbuseV3", "ReportAvatarAbuse", "ReportChatAbuse", "RequestAsync", "RequestInternal", "RequestLimitedAsync", "RetrieveCaptures", "ReturnToJavaScript",
+    "RevealFileInFolder", "SaveCaptureObjectToExternalStorage", "SaveCaptureToExternalStorage", "SaveCapturesToExternalStorageAsync", "SaveScreenshotCapture", "SaveScriptProfilingData", "SaveVideoCaptureToExternalStorage", "SendCommand",
+    "SendUniverseChatMessageAsync", "SendUniverseChatPresetAsync", "SetAllowInventoryReadAccess", "SetBaseUrl", "SetPermissions", "SetRequestHandler", "SetUserDataAsync", "StartCall",
+    "Subscribe", "SubscribeToProtocolMethodRequest", "SubscribeToProtocolMethodResponse", "UpdatePlayerBlocked", "UploadCaptureAndPostMoment", "UploadPostAsync", "WriteAsync",
 };
 
 bool IsBlockedServiceMethod(const char* className, std::string_view method)
@@ -431,6 +274,63 @@ static bool IsBlockedMethodOnInstance(lua_State* L, int idx, std::string_view ke
     if (!Reflection::get_class_name(inst, cls, sizeof(cls)))
         return false;
     return IsBlockedServiceMethod(cls, key);
+}
+
+namespace
+{
+std::mutex g_remoteSpyMutex;
+std::vector<std::string> g_remoteSpyLog;
+}
+
+void RemoteSpyRecord(lua_State* L, std::string_view method)
+{
+    std::string line(method);
+    line += "(";
+    const int n = lua_gettop(L);
+    for (int i = 2; i <= n && i <= 8; ++i)
+    {
+        if (i > 2)
+            line += ", ";
+        if (lua_isstring(L, i) || lua_isnumber(L, i))
+        {
+            size_t len = 0;
+            const char* sv = lua_tolstring(L, i, &len);
+            if (sv)
+            {
+                std::string val(sv, len > 64 ? 64 : len);
+                for (char& ch : val)
+                    if (ch == 10 || ch == 13)
+                        ch = 32;
+                line += 34;
+                line += val;
+                if (len > 64)
+                    line += "...";
+                line += 34;
+            }
+        }
+        else if (lua_isboolean(L, i))
+            line += lua_toboolean(L, i) ? "true" : "false";
+        else
+        {
+            const char* tn = luaL_typename(L, i);
+            line += tn ? tn : "?";
+        }
+    }
+    line += ")";
+    std::lock_guard<std::mutex> lock(g_remoteSpyMutex);
+    g_remoteSpyLog.push_back(std::move(line));
+    if (g_remoteSpyLog.size() > 512)
+        g_remoteSpyLog.erase(g_remoteSpyLog.begin());
+}
+
+int GetRemoteSpy(lua_State* L)
+{
+    lua_newtable(L);
+    std::lock_guard<std::mutex> lock(g_remoteSpyMutex);
+    int i = 0;
+    for (const auto& line : g_remoteSpyLog)
+        lua_pushlstring(L, line.c_str(), line.size()), lua_rawseti(L, -2, ++i);
+    return 1;
 }
 
 namespace
@@ -1498,6 +1398,8 @@ int namecall_hook(lua_State* L)
             }
             lua_pop(L, 1);
         }
+        if (key == "FireServer" || key == "InvokeServer" || key == "FireAllClients" || key == "InvokeClient")
+            RemoteSpyRecord(L, key);
         if (key == "HttpGet" || key == "HttpGetAsync")
             return RecordNamecallResult(L, entryNargs, module::core::environment::c_http::http_get(L));
         else if (key == "HttpPost" || key == "HttpPostAsync")

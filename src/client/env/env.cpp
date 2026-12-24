@@ -527,6 +527,8 @@ static void RegisterSnakeCaseAliases(lua_State* L)
         {"get_metafield", "getmetafield"},
         {"get_namecall_method", "getnamecallmethod"},
         {"get_nil_instances", "getnilinstances"},
+        {"get_object_parents", "getobjectparents"},
+        {"get_remote", "getremote"},
         {"get_raw_metatable", "getrawmetatable"},
         {"get_reg", "getreg"},
         {"get_render_stepped_list", "getrendersteppedlist"},

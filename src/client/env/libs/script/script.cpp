@@ -5,6 +5,7 @@
 #include "client/env/libs/script/disasm.hpp"
 #include "client/env/libs/script/helpers/core_anchors.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/gc_guard.hpp"
 
 #include <Luau/Bytecode.h>
 #include <Luau/Compiler.h>
@@ -675,8 +676,7 @@ int getloadedmodules(lua_State* L)
     gcCtx.seenEnvs.reserve(512);
     gcCtx.seenScripts.reserve(512);
 
-    const auto oldThreshold = L->global->GCthreshold;
-    L->global->GCthreshold = SIZE_MAX;
+    const auto oldThreshold = gc_guard::raise(L->global);
 
     luaM_visitgco(L, &gcCtx,
                   [](void* ctx, lua_Page*, GCObject* pGcObj) -> bool
@@ -791,7 +791,7 @@ int getloadedmodules(lua_State* L)
         lua_rawseti(L, -2, hi);
     }
 
-    L->global->GCthreshold = oldThreshold;
+    gc_guard::restore(L->global, oldThreshold);
     if (includeCore)
         AppendCoreScripts(L, 1, gcCtx.itemsFound);
 
@@ -854,8 +854,7 @@ __forceinline int getscripts(lua_State* L)
     } Context = {L, 0, lua_gettop(L) >= 1 && lua_toboolean(L, 1), anchors};
     lua_createtable(L, 0, 0);
     const int resultIndex = lua_gettop(L);
-    const auto ullOldThreshold = L->global->GCthreshold;
-    L->global->GCthreshold = SIZE_MAX;
+    const auto ullOldThreshold = gc_guard::raise(L->global);
     luaM_visitgco(L, &Context,
                   [](void* ctx, lua_Page* page, GCObject* gco) -> bool
                   {
@@ -949,7 +948,7 @@ __forceinline int getscripts(lua_State* L)
                       }
                       return true;
                   });
-    L->global->GCthreshold = ullOldThreshold;
+    gc_guard::restore(L->global, ullOldThreshold);
 
     // The GC walk only sees instances that still have a Lua userdata alive. A
     // script that errors removes its running thread, and once nothing else
@@ -1108,14 +1107,13 @@ struct GCPauseGuard
         if (L && L->global)
         {
             g = L->global;
-            saved = g->GCthreshold;
-            g->GCthreshold = SIZE_MAX;
+            saved = gc_guard::raise(g);
         }
     }
     ~GCPauseGuard()
     {
         if (g)
-            g->GCthreshold = saved;
+            gc_guard::restore(g, saved);
     }
     GCPauseGuard(const GCPauseGuard&) = delete;
     GCPauseGuard& operator=(const GCPauseGuard&) = delete;
@@ -1164,85 +1162,31 @@ std::vector<GCObject*> CollectGCObjectsOfType(lua_State* L, int targetType)
 // Snapshot grace for getgc: the result table is weak (kvs), so the next GC
 // atomic nils entries whose objects died, and table.find stops at the first
 // nil. Entries can therefore hole out ahead of live ones in the window
-// between getgc returning and the caller searching the result. Keep the GC
-// threshold raised through the walk and for a short grace after return
-// (150ms, capped at 1s of continuous pause); a watchdog thread restores the
-// saved threshold when the grace expires.
+// between getgc returning and the caller searching the result. Instead of
+// pinning the collector at SIZE_MAX behind a watchdog thread, raise the
+// threshold by a bounded headroom and leave it raised: the collector keeps
+// running, the grace is measured in allocations rather than wall time, and
+// no helper thread exists to be enumerated.
 static std::mutex gcPauseMutex;
 static bool gcPauseActive = false;
-static bool gcPauseSnapshotDone = false;
-static size_t gcPauseSavedThreshold = 0;
-static global_State* gcPauseGlobal = nullptr;
-static std::chrono::steady_clock::time_point gcPauseStart{};
-static std::chrono::steady_clock::time_point gcPauseDeadline{};
-static std::once_flag gcWatchdogOnce;
-static std::atomic<bool> gcWatchdogRunning{false};
-
-static void gcPauseWatchdog()
-{
-    gcWatchdogRunning.store(true);
-    for (;;)
-    {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-        std::lock_guard<std::mutex> lock(gcPauseMutex);
-        if (!gcPauseActive || !gcPauseGlobal)
-            continue;
-        const auto now = std::chrono::steady_clock::now();
-        const bool expired = (gcPauseSnapshotDone && now >= gcPauseDeadline) ||
-                             (!gcPauseSnapshotDone && now >= gcPauseStart + std::chrono::milliseconds(2000));
-        if (expired)
-        {
-            if (gcPauseGlobal->GCthreshold == SIZE_MAX)
-                gcPauseGlobal->GCthreshold = gcPauseSavedThreshold;
-            gcPauseActive = false;
-            gcPauseSnapshotDone = false;
-            gcPauseGlobal = nullptr;
-        }
-    }
-}
+static size_t gcPauseRaisedTo = 0;
 
 static void gcPauseBegin(global_State* g)
 {
-    try
-    {
-        std::call_once(gcWatchdogOnce, []() { std::thread(gcPauseWatchdog).detach(); });
-    }
-    catch (...)
-    {
-    }
     std::lock_guard<std::mutex> lock(gcPauseMutex);
-    if (!gcPauseActive)
-    {
-        gcPauseSavedThreshold = g->GCthreshold;
-        gcPauseStart = std::chrono::steady_clock::now();
-        gcPauseActive = true;
-    }
-    gcPauseGlobal = g;
-    gcPauseSnapshotDone = false;
-    g->GCthreshold = SIZE_MAX;
+    if (gcPauseActive && g->GCthreshold == gcPauseRaisedTo)
+        return;
+    const size_t old = g->GCthreshold;
+    if (old > SIZE_MAX - gc_guard::kHeadroomBytes)
+        return;
+    g->GCthreshold = old + gc_guard::kHeadroomBytes;
+    gcPauseRaisedTo = g->GCthreshold;
+    gcPauseActive = true;
 }
 
 static void gcPauseExtend()
 {
-    std::lock_guard<std::mutex> lock(gcPauseMutex);
-    if (!gcPauseActive)
-        return;
-    if (!gcWatchdogRunning.load())
-    {
-        if (gcPauseGlobal && gcPauseGlobal->GCthreshold == SIZE_MAX)
-            gcPauseGlobal->GCthreshold = gcPauseSavedThreshold;
-        gcPauseActive = false;
-        gcPauseSnapshotDone = false;
-        gcPauseGlobal = nullptr;
-        return;
-    }
-    const auto now = std::chrono::steady_clock::now();
-    auto deadline = now + std::chrono::milliseconds(150);
-    const auto cap = gcPauseStart + std::chrono::milliseconds(1000);
-    if (deadline > cap)
-        deadline = cap;
-    gcPauseDeadline = deadline;
-    gcPauseSnapshotDone = true;
+    // The bounded raise stays in place; nothing to restore, no thread to wake.
 }
 
 void PushGCObjects(lua_State* L, bool includeTables, bool liveFirst)
@@ -2276,8 +2220,7 @@ int getallthreads(lua_State* L)
         return 1;
 
     // Walk all GC pages and collect reachable threads
-    const auto oldGCThreshold = g->GCthreshold;
-    g->GCthreshold = SIZE_MAX;
+    const auto oldGCThreshold = gc_guard::raise(g);
 
     for (lua_Page* page = g->allgcopages; page; page = luaM_getnextpage(page))
     {
@@ -2307,7 +2250,7 @@ int getallthreads(lua_State* L)
         }
     }
 
-    g->GCthreshold = oldGCThreshold;
+    gc_guard::restore(g, oldGCThreshold);
 
     return 1;
 }

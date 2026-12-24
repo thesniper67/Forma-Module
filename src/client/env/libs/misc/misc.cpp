@@ -9,6 +9,7 @@
 #include "client/env/libs/script/script.hpp"
 #include "client/env/yielding/yielding.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/gc_guard.hpp"
 #include "core/embed/embedded_scripts.hpp"
 #include "core/execution/execution.hpp"
 #include "core/globals.hpp"
@@ -909,12 +910,25 @@ int decompile(lua_State* L)
         headers["x-decompile-flags"] = options.flags;
     if (options.dontReuseVar)
         headers["x-dont-reuse-var"] = "true";
+    static std::mutex g_decompileCacheMutex;
+    static std::unordered_map<std::string, std::string> g_decompileCache;
+    const std::string cacheKey = std::to_string(std::hash<std::string>{}(bytecode)) + "|" + options.flags + "|" +
+                                 (options.dontReuseVar ? "1" : "0");
+    {
+        std::lock_guard<std::mutex> lock(g_decompileCacheMutex);
+        auto it = g_decompileCache.find(cacheKey);
+        if (it != g_decompileCache.end())
+        {
+            lua_pushlstring(L, it->second.c_str(), it->second.size());
+            return 1;
+        }
+    }
     if (lua_isyieldable(L))
     {
         return Yielding::YieldExecution(
             L,
             [bytecode = std::move(bytecode), scriptName = std::move(scriptName), options, headers = std::move(headers),
-             start]() -> std::function<int(lua_State*)>
+             start, cacheKey]() -> std::function<int(lua_State*)>
             {
                 int status = 0;
                 std::string source = Tovek::Request(bytecode, scriptName, status, headers);
@@ -926,6 +940,7 @@ int decompile(lua_State* L)
                     char header[96];
                     std::snprintf(header, sizeof(header), "-- Decompiled by Forma in %.1fs\n\n", elapsed);
                     output = std::string(header) + source;
+                    { std::lock_guard<std::mutex> lock(g_decompileCacheMutex); g_decompileCache[cacheKey] = output; }
                 }
                 else
                 {
@@ -2591,8 +2606,7 @@ static int FindObjectReferencesImpl(lua_State* L)
         int outCount;
     } ctx{L, target, resultTable, resultIdx, 0};
 
-    const size_t oldThreshold = L->global->GCthreshold;
-    L->global->GCthreshold = SIZE_MAX;
+    const size_t oldThreshold = gc_guard::raise(L->global);
 
     luaM_visitgco(L, &ctx,
                   [](void* rawCtx, lua_Page*, GCObject* obj) -> bool
@@ -2664,7 +2678,7 @@ static int FindObjectReferencesImpl(lua_State* L)
                       return false;
                   });
 
-    L->global->GCthreshold = oldThreshold;
+    gc_guard::restore(L->global, oldThreshold);
     lua_pushvalue(L, resultIdx);
     return 1;
 }
@@ -2929,6 +2943,7 @@ void register_lib(lua_State* L)
 {
     Environment->make_global(L, ("getgenv"), getgenv, Miscellaneous::funcnameinc++);
     Environment->make_global(L, ("decompile"), decompile, Miscellaneous::funcnameinc++);
+    Environment->make_global(L, ("getremotespy"), GetRemoteSpy, Miscellaneous::funcnameinc++);
     Environment->make_global(L, ("saveinstance"), saveinstance, Miscellaneous::funcnameinc++);
     Environment->make_global(L, ("saveplace"), saveplace, Miscellaneous::funcnameinc++);
     lua_newtable(L);
