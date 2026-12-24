@@ -1214,13 +1214,15 @@ void ServerLoopOnce()
     // Windows SO_REUSEADDR lets every Roblox instance bind the same port, so
     // multiple instances all claimed 6970 and the UI talked to the wrong one
     // (401 Unauthorized). Exclusive bind gives each instance its own port.
-    server->set_socket_options([](auto sock) {
+    server->set_socket_options(
+        [](auto sock)
+        {
 #ifdef _WIN32
-        httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
 #else
-        httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
+            httplib::set_socket_opt(sock, SOL_SOCKET, SO_REUSEADDR, 1);
 #endif
-    });
+        });
     server->Post("/bridge", HandlePost);
 
     unsigned short bound = 0;
