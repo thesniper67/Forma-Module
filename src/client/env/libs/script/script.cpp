@@ -2466,7 +2466,8 @@ int getscripthash(lua_State* L)
     }
     else
     {
-        // Check if Source property is set and non-empty (for cloned/in-memory scripts)
+        // Match getscriptbytecode: compile Source when the engine holds no
+        // bytecode, then normalise the version byte the same way.
         lua_getfield(L, 1, "Source");
         if (lua_isstring(L, -1))
         {
@@ -2474,7 +2475,20 @@ int getscripthash(lua_State* L)
             const char* src = lua_tolstring(L, -1, &len);
             if (src && len > 0)
             {
-                rawData.assign(src, len);
+                try
+                {
+                    std::string compiled = Luau::compile(std::string(src, len), {}, {});
+                    if (!compiled.empty() && LooksLikeBytecode(compiled))
+                    {
+                        compiled[0] = static_cast<char>(LBC_VERSION_TARGET);
+                        rawData = std::move(compiled);
+                    }
+                }
+                catch (...)
+                {
+                }
+                if (rawData.empty())
+                    rawData.assign(src, len);
             }
         }
         lua_pop(L, 1);
@@ -2486,6 +2500,9 @@ int getscripthash(lua_State* L)
         lua_pushnil(L);
         return 1;
     }
+
+    if (static_cast<unsigned char>(rawData[0]) > 10)
+        rawData[0] = static_cast<char>(6);
 
     std::string hash = shatobyfron(rawData);
     lua_pushlstring(L, hash.data(), hash.size());

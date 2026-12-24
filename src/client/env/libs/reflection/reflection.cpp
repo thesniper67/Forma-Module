@@ -2012,4 +2012,8 @@ void register_lib(lua_State* L)
     Environment->make_global(L, ("setcallbackmember"), setcallbackvalue, Reflection::funcnameinc++);
     Environment->make_global(L, ("set_callback_member"), setcallbackvalue, Reflection::funcnameinc++);
 }
+bool get_class_name(uintptr_t instance, char* out, size_t outSize) noexcept
+{
+    return read_object_class_name(instance, out, outSize);
+}
 } // namespace Reflection

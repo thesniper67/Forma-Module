@@ -1,6 +1,7 @@
 #include "client/env/libs/misc/misc.hpp"
 
 #include "client/env/env.hpp"
+#include "client/env/hooks/hooks.hpp"
 #include "client/env/libs/closures/closures.hpp"
 #include "client/env/libs/http/http.hpp"
 #include "client/env/libs/misc/decompiler_options.hpp"
@@ -1006,9 +1007,9 @@ struct SaveOptions
     int decompiled = 0;
     bool openFolderAfterSave = false;
     bool progressWindow = true;
-    int chunkStartMs = 10;
-    int chunkStepMs = 2;
-    int chunkMaxMs = 56;
+    int chunkStartMs = 4;
+    int chunkStepMs = 0;
+    int chunkMaxMs = 8;
     int instanceTimeoutMs = 1000;
     bool skipDerivedProps = true;
     bool skipPartNoise = true;

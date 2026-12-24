@@ -27,6 +27,7 @@ extern std::unordered_map<uintptr_t, std::unordered_map<uintptr_t, bool>> script
 extern std::unordered_map<uintptr_t, std::unordered_map<std::string, CallbackRecord>> callback_values;
 
 bool can_read(uintptr_t address, size_t size = sizeof(uintptr_t)) noexcept;
+bool get_class_name(uintptr_t instance, char* out, size_t outSize) noexcept;
 
 uintptr_t seh_read_ptr(uintptr_t addr) noexcept;
 bool seh_write_u32(uintptr_t addr, uint32_t val) noexcept;

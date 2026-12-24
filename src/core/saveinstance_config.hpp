@@ -55,9 +55,9 @@ struct Config
     std::string skipProperties;
 
     // Performance / progress window
-    int chunkStartMs = 10;
-    int chunkStepMs = 2;
-    int chunkMaxMs = 56;
+    int chunkStartMs = 4;
+    int chunkStepMs = 0;
+    int chunkMaxMs = 8;
     int instanceTimeoutMs = 1000;
     bool showProgressWindow = true;
 };

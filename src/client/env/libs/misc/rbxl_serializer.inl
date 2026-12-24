@@ -1682,7 +1682,17 @@ static int rbxl_read_properties_batch(lua_State* L)
             ctx->out->append("</ProtectedString>\n");
             continue;
         }
-        lua_getfield(L, instIdx, cp.name.c_str());
+        if (original_index)
+        {
+            lua_pushcfunction(L, original_index, "original_index");
+            lua_pushvalue(L, instIdx);
+            lua_pushstring(L, cp.name.c_str());
+            lua_call(L, 2, 1);
+        }
+        else
+        {
+            lua_getfield(L, instIdx, cp.name.c_str());
+        }
         if (!lua_isnil(L, -1))
         {
             ctx->serialised.clear();
