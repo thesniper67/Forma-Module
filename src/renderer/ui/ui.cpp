@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -547,12 +548,21 @@ void seed_builtin_script(const std::filesystem::path& folder, const char* name, 
         return;
     std::error_code ec;
     const std::filesystem::path path = folder / name;
+    const std::string desired = std::string(source) + "\n";
     if (std::filesystem::exists(path, ec) && !ec)
-        return;
+    {
+        std::ifstream in(path, std::ios::binary);
+        if (in)
+        {
+            std::string current((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            if (current == desired)
+                return;
+        }
+    }
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     if (!out)
         return;
-    out << source << '\n';
+    out << desired;
 }
 } // namespace
 
