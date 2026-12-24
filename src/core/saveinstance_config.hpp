@@ -35,8 +35,8 @@ struct Config
 
     // What to save
     bool skipSaveInstance = false;
-    bool decompileScripts = false;
-    int decompileLimit = 32;
+    bool decompileScripts = true;
+    int decompileLimit = 1000;
     std::string decompilerFlags;
     bool savePlayers = false;
     bool savePlayerCharacters = false;
