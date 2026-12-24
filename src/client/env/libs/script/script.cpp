@@ -2162,29 +2162,7 @@ int getrunningscriptsv2(lua_State* L)
                             {
                                 isValidScript = true;
                             }
-                            else if (strcmp(className, ("Script")) == 0)
-                            {
-                                lua_getfield(L, -1, ("RunContext"));
-                                if (lua_type(L, -1) != LUA_TNIL)
-                                {
-                                    if (lua_isnumber(L, -1))
-                                    {
-                                        int runContext = lua_tointeger(L, -1);
-                                        isValidScript = (runContext == 2);
-                                    }
-                                    else
-                                    {
-                                        lua_getfield(L, -1, ("Value"));
-                                        if (lua_isnumber(L, -1))
-                                        {
-                                            int runContext = lua_tointeger(L, -1);
-                                            isValidScript = (runContext == 2);
-                                        }
-                                        lua_pop(L, 1);
-                                    }
-                                }
-                                lua_pop(L, 1);
-                            }
+                            // sUNC expects only ModuleScript/LocalScript entries here.
                         }
 
                         if (isValidScript && (includeCore || !ScriptUnderCore(L, lua_gettop(L), anchors)))
