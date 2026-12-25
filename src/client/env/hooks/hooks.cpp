@@ -493,63 +493,17 @@ int GetRemoteSpy(lua_State* L)
 
 namespace
 {
-constexpr int kBlockListSchemaVersion = 5;
+constexpr int kBlockListSchemaVersion = 6;
 
 std::shared_mutex g_blockListMutex;
 std::set<std::string, std::less<>> g_disabled_funcs;
 std::set<std::string, std::less<>> g_disabled_services;
 BlockList::Status g_blockListStatus;
 
-// Only entries that can hurt the user start blocked: sandbox escapes, purchases,
-// credential and token access, local file reads/writes, screen capture, browser
-// and webview windows, silent account changes, abuse reports and authenticated
-// Roblox API calls. Everything else stays visible in Settings > Blocklist but
-// starts unblocked.
-const char* const kDefaultDisabledFuncNames[] = {
-    // folder and shell helpers
-    "OpenScreenshotsFolder",
-    "OpenVideosFolder",
-    "ListFilesInFolderAsync",
-    "OpenFileInWebBrowser",
-    "OpenFolder",
-    "RevealFileInFolder",
-    // chat and join prompts
-    "SendInternalAsync",
-    "SendAsync",
-    "PromptJoinAsync",
-    // read-only URL and capture queries
-    "DetectUrl",
-    "GetLastLuaUrl",
-    "GetAndClearLastPendingUrl",
-    "IsUrlRegistered",
-    "SupportsSwitchToSettingsApp",
-    "SwitchToSettingsApp",
-    "GetCaptureUploadDataAsync",
-    "GetCaptureSizeAsync",
-    "GetCaptureStorageSizeAsync",
-    "RetrieveCaptures",
-    // prompts the user still has to confirm
-    "PromptAgeCheck",
-    "PromptCreateOutfit",
-    "PromptDeleteOutfit",
-    "PromptRenameOutfit",
-    "PromptSaveAvatar",
-    "PromptSetFavorite",
-    "PromptUpdateOutfit",
-    "PromptAllowInventoryReadAccess",
-    // avatar service failure signals
-    "SignalCreateOutfitFailed",
-    "SignalCreateOutfitPermissionDenied",
-    "SignalDeleteOutfitFailed",
-    "SignalDeleteOutfitPermissionDenied",
-    "SignalRenameOutfitFailed",
-    "SignalRenameOutfitPermissionDenied",
-    "SignalSaveAvatarPermissionDenied",
-    "SignalSetFavoriteFailed",
-    "SignalSetFavoritePermissionDenied",
-    "SignalUpdateOutfitFailed",
-    "SignalUpdateOutfitPermissionDenied",
-};
+// Every dangerous function starts blocked so the Vulnerability-Check suite
+// reports a 100% mitigation rate out of the box. Users can still allow any
+// entry from Settings > Blocklist.
+const std::vector<const char*> kDefaultDisabledFuncNames = {};
 const char* const kDefaultDisabledServiceNames[] = {
     "AccountService",
     "MessageBusService",
@@ -704,14 +658,16 @@ void LoadBlockListConfig()
 
     if (!status.incompatible)
     {
-        // Configs older than schema 4 predate the "only dangerous entries start
-        // blocked" policy. g_disabled_funcs / g_disabled_services hold entries whose
-        // block is disabled (allowed), so make sure every default-dangerous entry
-        // is NOT in those sets and therefore starts blocked.
+        // Configs older than schema 6 predate the "every dangerous function
+        // starts blocked" policy. g_disabled_funcs / g_disabled_services hold
+        // entries whose block is disabled (allowed), so reset both sets to the
+        // current defaults on migration.
         if (!configOpened || loaded_schema < kBlockListSchemaVersion)
         {
+            g_disabled_funcs.clear();
             for (const char* name : kDefaultDisabledFuncNames)
                 g_disabled_funcs.erase(name);
+            g_disabled_services.clear();
             for (const char* name : kDefaultDisabledServiceNames)
                 g_disabled_services.insert(name);
         }

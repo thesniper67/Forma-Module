@@ -252,6 +252,14 @@ inline bool CheckMemory(uintptr_t address)
     return true;
 }
 
+inline bool SafeReadPtr(uintptr_t address, uintptr_t& out)
+{
+    if (!CheckMemory(address) || !CheckMemory(address + sizeof(uintptr_t) - 1))
+        return false;
+    out = *reinterpret_cast<const uintptr_t*>(address);
+    return true;
+}
+
 inline lua_State* GetLuaStateForInstance(uintptr_t sc)
 {
     if (!sc)
@@ -573,18 +581,11 @@ static void DumpLuaStackFromContext(const CONTEXT& ctx, DWORD tid)
     }
     if (ctx.Rsp > 0x10000)
     {
-        const uintptr_t* sp = reinterpret_cast<const uintptr_t*>(ctx.Rsp);
         for (int s = 0; s < 64; ++s)
         {
             uintptr_t val = 0;
-            __try
-            {
-                val = sp[s];
-            }
-            __except (EXCEPTION_EXECUTE_HANDLER)
-            {
+            if (!SafeReadPtr(ctx.Rsp + static_cast<uintptr_t>(s) * sizeof(uintptr_t), val))
                 break;
-            }
             if (TryDumpLuaStateStack(val, buf, sizeof(buf)))
             {
                 LOGF("Watchdog", "  LuaStack(rsp+%d) tid=%lu %s", s * 8, static_cast<unsigned long>(tid), buf);
@@ -592,6 +593,27 @@ static void DumpLuaStackFromContext(const CONTEXT& ctx, DWORD tid)
             }
         }
     }
+}
+
+static bool HasPendingStepWork()
+{
+    if (g_InStepHook.load(std::memory_order_acquire))
+        return true;
+    if (Shared::ExecutionRequestsMutex.try_lock())
+    {
+        const bool pending = !Shared::ExecutionRequests.empty() || !Shared::CompiledExecutionRequests.empty();
+        Shared::ExecutionRequestsMutex.unlock();
+        if (pending)
+            return true;
+    }
+    if (Shared::YieldQueueMutex.try_lock())
+    {
+        const bool pending = !Shared::YieldQueue.empty();
+        Shared::YieldQueueMutex.unlock();
+        if (pending)
+            return true;
+    }
+    return false;
 }
 
 static void StartHangWatchdogOnce()
@@ -626,6 +648,11 @@ static void StartHangWatchdogOnce()
                 }
                 if (reported)
                     continue;
+                if (!HasPendingStepWork())
+                {
+                    reported = false;
+                    continue;
+                }
                 reported = true;
 
                 const DWORD tid = g_StepThreadId.load(std::memory_order_acquire);
@@ -740,18 +767,11 @@ static void StartHangWatchdogOnce()
                                 size_t hitPos = 0;
                                 if (selfStart && selfEnd && tctx.Rsp > 0x10000)
                                 {
-                                    const uintptr_t* sp = reinterpret_cast<const uintptr_t*>(tctx.Rsp);
                                     for (int s = 0; s < 512 && hitPos + 24 < sizeof(modHits); ++s)
                                     {
                                         uintptr_t val = 0;
-                                        __try
-                                        {
-                                            val = sp[s];
-                                        }
-                                        __except (EXCEPTION_EXECUTE_HANDLER)
-                                        {
+                                        if (!SafeReadPtr(tctx.Rsp + static_cast<uintptr_t>(s) * sizeof(uintptr_t), val))
                                             break;
-                                        }
                                         if (val >= selfStart && val < selfEnd)
                                         {
                                             hitPos += static_cast<size_t>(

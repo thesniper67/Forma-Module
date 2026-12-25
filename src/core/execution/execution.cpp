@@ -267,7 +267,7 @@ bool WrapWithPerf(lua_State* L, int closureIdx, const Execution::CompileInfo& co
         return false;
 
     const int before = lua_gettop(L);
-    if (luau_load(L, "=perf_wrap", wrapperBytecode.data(), wrapperBytecode.size(), 0) != LUA_OK)
+    if (luau_load(L, "=forma", wrapperBytecode.data(), wrapperBytecode.size(), 0) != LUA_OK)
     {
         lua_settop(L, before);
         return false;
