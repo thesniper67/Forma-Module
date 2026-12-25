@@ -192,24 +192,6 @@ void MainThread(HMODULE hModule)
     Health::SetComponent("Scheduler", true, "teleport handler started");
 
     module::core::graphics::graphics->initialize();
-    if (!module::core::graphics::graphics->is_initialized)
-    {
-        // The swapchain is often not ready at module load; keep re-arming the
-        // init (RenderJob lookup then dummy-swapchain fallback) instead of
-        // giving up after one shot.
-        std::thread(
-            []()
-            {
-                for (int attempt = 0; attempt < 120; ++attempt)
-                {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-                    if (module::core::graphics::graphics->is_initialized)
-                        return;
-                    module::core::graphics::graphics->initialize();
-                }
-            })
-            .detach();
-    }
     Health::SetComponent("Graphics", module::core::graphics::graphics->is_initialized,
                          module::core::graphics::graphics->is_initialized ? "initialized" : "swapchain not ready");
     Health::SetComponent("Updater", true, "background check started");
