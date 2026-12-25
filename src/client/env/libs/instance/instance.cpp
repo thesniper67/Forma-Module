@@ -315,8 +315,9 @@ int Instance::getremote(lua_State* L)
         {
             lua_getfield(L, -1, ("ClassName"));
             const char* cls = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
-            const bool isRemote = cls && (strcmp(cls, "RemoteEvent") == 0 || strcmp(cls, "UnreliableRemoteEvent") == 0 ||
-                                          strcmp(cls, "RemoteFunction") == 0 || strcmp(cls, "RemoteFunction") == 0);
+            const bool isRemote =
+                cls && (strcmp(cls, "RemoteEvent") == 0 || strcmp(cls, "UnreliableRemoteEvent") == 0 ||
+                        strcmp(cls, "RemoteFunction") == 0 || strcmp(cls, "RemoteFunction") == 0);
             lua_pop(L, 1);
 
             if (isRemote)

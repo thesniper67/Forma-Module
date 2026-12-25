@@ -12,6 +12,7 @@
 #include "core/gc_guard.hpp"
 #include "core/embed/embedded_scripts.hpp"
 #include "core/execution/execution.hpp"
+#include "core/gc_guard.hpp"
 #include "core/globals.hpp"
 #include "core/roblox/offsets/fflags.hpp"
 #include "core/saveinstance_config.hpp"
@@ -940,7 +941,10 @@ int decompile(lua_State* L)
                     char header[96];
                     std::snprintf(header, sizeof(header), "-- Decompiled by Forma in %.1fs\n\n", elapsed);
                     output = std::string(header) + source;
-                    { std::lock_guard<std::mutex> lock(g_decompileCacheMutex); g_decompileCache[cacheKey] = output; }
+                    {
+                        std::lock_guard<std::mutex> lock(g_decompileCacheMutex);
+                        g_decompileCache[cacheKey] = output;
+                    }
                 }
                 else
                 {
