@@ -3,6 +3,7 @@
 #include "client/env/env.hpp"
 #include "client/env/hooks/hooks.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/gc_guard.hpp"
 #include "core/globals.hpp"
 #include "core/roblox/offsets/update.hpp"
 #include "utils/utils.hpp"
@@ -1899,8 +1900,7 @@ int getreferencedby(lua_State* L)
         int count;
     } ctx{L, targetPtr, resultIdx, 0};
 
-    auto oldThreshold = L->global->GCthreshold;
-    L->global->GCthreshold = SIZE_MAX;
+    auto oldThreshold = gc_guard::raise(L->global);
 
     luaM_visitgco(L, &ctx,
                   [](void* rawCtx, lua_Page*, GCObject* gco) -> bool
@@ -1960,7 +1960,7 @@ int getreferencedby(lua_State* L)
                       return false;
                   });
 
-    L->global->GCthreshold = oldThreshold;
+    gc_guard::restore(L->global, oldThreshold);
     return 1;
 }
 
@@ -2011,5 +2011,9 @@ void register_lib(lua_State* L)
     Environment->make_global(L, ("set_callback_value"), setcallbackvalue, Reflection::funcnameinc++);
     Environment->make_global(L, ("setcallbackmember"), setcallbackvalue, Reflection::funcnameinc++);
     Environment->make_global(L, ("set_callback_member"), setcallbackvalue, Reflection::funcnameinc++);
+}
+bool get_class_name(uintptr_t instance, char* out, size_t outSize) noexcept
+{
+    return read_object_class_name(instance, out, outSize);
 }
 } // namespace Reflection

@@ -58,6 +58,8 @@ struct c_graphics
     bool initialize_imgui();
 
     static HRESULT WINAPI hk_present(IDXGISwapChain* swapchain, UINT sync, UINT flags);
+    static HRESULT WINAPI hk_present_dummy(IDXGISwapChain* swapchain, UINT sync, UINT flags);
+    static bool install_dummy_present_hook();
     static HRESULT WINAPI hk_resize_buffers(IDXGISwapChain* swapchain, UINT buffer_count, UINT width, UINT height,
                                             DXGI_FORMAT fmt, UINT flags);
     static LRESULT CALLBACK hk_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);

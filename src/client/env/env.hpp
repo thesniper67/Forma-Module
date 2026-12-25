@@ -45,3 +45,4 @@ class EnvironmentAPI
 
 extern EnvironmentAPI* Environment;
 void SyncClientLuauFlags();
+void SyncClientLuauFlagsFromState(lua_State* L);

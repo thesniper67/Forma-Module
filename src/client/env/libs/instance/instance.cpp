@@ -176,6 +176,164 @@ int Instance::getnilinstances(lua_State* L)
     return 1;
 }
 
+int Instance::getobjectparents(lua_State* L)
+{
+    luaL_trimstack(L, 0);
+
+    lua_pushvalue(L, LUA_REGISTRYINDEX);
+    lua_pushlightuserdata(L, reinterpret_cast<void*>(Roblox::InstanceBridge::UintPtr));
+    lua_rawget(L, -2);
+    lua_remove(L, -2);
+
+    if (!lua_istable(L, -1))
+    {
+        lua_pop(L, 1);
+        lua_newtable(L);
+        return 1;
+    }
+
+    // Snapshot userdata entries before calling typeof/__index so GC on the weak bridge table cannot disrupt lua_next.
+    lua_newtable(L);
+    const int snapIdx = lua_gettop(L);
+    int rawCount = 0;
+
+    lua_pushnil(L);
+    while (lua_next(L, -3) != 0)
+    {
+        if (lua_type(L, -1) == LUA_TUSERDATA)
+        {
+            lua_rawseti(L, snapIdx, ++rawCount);
+        }
+        else
+        {
+            lua_pop(L, 1);
+        }
+    }
+
+    lua_remove(L, -2); // pop bridge table, leaving snapshot table on top
+    const int rawIdx = lua_gettop(L);
+
+    lua_getglobal(L, ("game"));
+    const int gameIdx = lua_gettop(L);
+
+    lua_newtable(L);
+    const int resultIdx = lua_gettop(L);
+    int index = 0;
+
+    for (int i = 1; i <= rawCount; ++i)
+    {
+        lua_rawgeti(L, rawIdx, i);
+
+        if (lua_rawequal(L, -1, gameIdx))
+        {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        const char* tn = luaL_typename(L, -1);
+        const bool isInst = tn && strcmp(tn, ("Instance")) == 0;
+
+        if (isInst)
+        {
+            lua_getfield(L, -1, ("Parent"));
+            const int parentType = lua_type(L, -1);
+            lua_pop(L, 1);
+
+            if (parentType != LUA_TNIL)
+            {
+                lua_rawseti(L, resultIdx, ++index);
+                continue;
+            }
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_remove(L, gameIdx);
+    lua_remove(L, rawIdx);
+    return 1;
+}
+
+int Instance::getremote(lua_State* L)
+{
+    luaL_trimstack(L, 0);
+
+    lua_pushvalue(L, LUA_REGISTRYINDEX);
+    lua_pushlightuserdata(L, reinterpret_cast<void*>(Roblox::InstanceBridge::UintPtr));
+    lua_rawget(L, -2);
+    lua_remove(L, -2);
+
+    if (!lua_istable(L, -1))
+    {
+        lua_pop(L, 1);
+        lua_newtable(L);
+        return 1;
+    }
+
+    // Snapshot userdata entries before calling typeof/__index so GC on the weak bridge table cannot disrupt lua_next.
+    lua_newtable(L);
+    const int snapIdx = lua_gettop(L);
+    int rawCount = 0;
+
+    lua_pushnil(L);
+    while (lua_next(L, -3) != 0)
+    {
+        if (lua_type(L, -1) == LUA_TUSERDATA)
+        {
+            lua_rawseti(L, snapIdx, ++rawCount);
+        }
+        else
+        {
+            lua_pop(L, 1);
+        }
+    }
+
+    lua_remove(L, -2); // pop bridge table, leaving snapshot table on top
+    const int rawIdx = lua_gettop(L);
+
+    lua_getglobal(L, ("game"));
+    const int gameIdx = lua_gettop(L);
+
+    lua_newtable(L);
+    const int resultIdx = lua_gettop(L);
+    int index = 0;
+
+    for (int i = 1; i <= rawCount; ++i)
+    {
+        lua_rawgeti(L, rawIdx, i);
+
+        if (lua_rawequal(L, -1, gameIdx))
+        {
+            lua_pop(L, 1);
+            continue;
+        }
+
+        const char* tn = luaL_typename(L, -1);
+        const bool isInst = tn && strcmp(tn, ("Instance")) == 0;
+
+        if (isInst)
+        {
+            lua_getfield(L, -1, ("ClassName"));
+            const char* cls = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
+            const bool isRemote = cls && (strcmp(cls, "RemoteEvent") == 0 || strcmp(cls, "UnreliableRemoteEvent") == 0 ||
+                                          strcmp(cls, "RemoteFunction") == 0 || strcmp(cls, "RemoteFunction") == 0);
+            lua_pop(L, 1);
+
+            if (isRemote)
+            {
+                lua_rawseti(L, resultIdx, ++index);
+                continue;
+            }
+        }
+
+        lua_pop(L, 1);
+    }
+
+    lua_remove(L, gameIdx);
+    lua_remove(L, rawIdx);
+    return 1;
+}
+
 int Instance::isnetworkowner(lua_State* L)
 {
     if (!L || !lua_isuserdata(L, 1))
@@ -745,6 +903,8 @@ void Instance::register_lib(lua_State* L)
         return;
 
     Environment->make_global(L, ("getnilinstances"), Instance::getnilinstances, Instance::funcnameinc++);
+    Environment->make_global(L, ("getobjectparents"), Instance::getobjectparents, Instance::funcnameinc++);
+    Environment->make_global(L, ("getremote"), Instance::getremote, Instance::funcnameinc++);
     Environment->make_global(L, ("cloneref"), Instance::cloneref, Instance::funcnameinc++);
     Environment->make_global(L, ("clonereference"), Instance::cloneref, Instance::funcnameinc++);
     Environment->make_global(L, ("getinstances"), Instance::getinstances, Instance::funcnameinc++);

@@ -1103,6 +1103,7 @@ static bool InitializeGameImpl()
     InitializationPhase = "sync Luau flags";
     Health::SetPhase("sync Luau flags");
     SyncClientLuauFlags();
+    SyncClientLuauFlagsFromState(MainThread);
 
     InitializationPhase = "lua_newthread";
     Health::SetPhase("lua_newthread");
@@ -1115,8 +1116,11 @@ static bool InitializeGameImpl()
 
     InitializationPhase = "sandbox thread";
     Health::SetPhase("sandbox thread");
+    LuaTable* ClientGlobals = MainThread->gt;
     luaL_sandboxthread(Shared::ExploitThread);
     task_scheduler::SetThreadCapabilities(Shared::ExploitThread, 8, MaxCapabilities);
+    if (ClientGlobals)
+        Environment->ImportClientGlobals(Shared::ExploitThread, ClientGlobals);
     InitializationPhase = "environment initialization";
     Health::SetPhase("environment initialization");
     Environment->initalizeEnvironment(Shared::ExploitThread);
@@ -1257,6 +1261,11 @@ static uintptr_t stepHook(uintptr_t Job, uintptr_t Stats)
     g_LastStepTickMs.store(GetTickCount64(), std::memory_order_release);
     g_StepPhase.store("between_steps", std::memory_order_release);
     return res;
+}
+
+const char* task_scheduler::CurrentStepPhase()
+{
+    return g_StepPhase.load(std::memory_order_acquire);
 }
 
 void task_scheduler::TeleportHandler()

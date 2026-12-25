@@ -3,6 +3,7 @@
 #include "core/globals.hpp"
 #include "core/module_info.hpp"
 #include "core/roblox/offsets/client.hpp"
+#include "core/scheduler/scheduler.hpp"
 
 #include <Windows.h>
 
@@ -83,7 +84,8 @@ void WriteCrashHeader(FILE* file, const char* title)
             "  TaskDefer            = 0x%llX\n"
             "  ScriptContextResume  = 0x%llX\n"
             "  CastArgs             = 0x%llX\n"
-            "  LuauLoadDtcPatch     = 0x%llX\n",
+            "  LuauLoadDtcPatch     = 0x%llX\n"
+            "  step_phase           = %s\n",
             title ? title : "Forma Crash Log", time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute,
             time.wSecond, GetCurrentProcessId(), GetCurrentThreadId(), ModuleInfo::Version,
             ModuleInfo::SupportedClientVersion, ModuleInfo::SupportedClientTag, static_cast<unsigned long long>(base),
@@ -92,7 +94,8 @@ void WriteCrashHeader(FILE* file, const char* title)
             OffsetFromBase(ClientOffsets::OpcodeLookupTable, base), OffsetFromBase(ClientOffsets::LuaVMLoad, base),
             OffsetFromBase(ClientOffsets::Luau::Luau_Execute, base), OffsetFromBase(ClientOffsets::TaskDefer, base),
             OffsetFromBase(ClientOffsets::ScriptContextResume, base), OffsetFromBase(ClientOffsets::CastArgs, base),
-            static_cast<unsigned long long>(ClientOffsets::Security::LuauLoadDtcPatch));
+            static_cast<unsigned long long>(ClientOffsets::Security::LuauLoadDtcPatch),
+            task_scheduler::CurrentStepPhase());
 }
 
 void WriteModuleList(FILE* file)

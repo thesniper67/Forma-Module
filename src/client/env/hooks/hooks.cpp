@@ -7,6 +7,7 @@
 #include "client/env/libs/reflection/reflection.hpp"
 #include "client/env/libs/signals/signals.hpp"
 #include "core/globals.hpp"
+#include "core/diagnostics/log.hpp"
 
 #include <lapi.h>
 #include <ldebug.h>
@@ -198,9 +199,144 @@ static const std::vector<const char*> blocked_service_names = {
 static const std::unordered_set<std::string_view> blocked_services(blocked_service_names.begin(),
                                                                    blocked_service_names.end());
 
+static const std::unordered_map<std::string_view, std::unordered_set<std::string_view>> kBlockedServiceMethods = {
+    {"AccountService", {"GetCredentialsHeaders", "GetDeviceAccessToken", "GetDeviceIntegrityToken", "GetDeviceIntegrityTokenYield", "MagicLogin"}},
+    {"AvatarEditorService", {"NoPromptApplyProfileConfiguration", "NoPromptCreateOutfit", "NoPromptDeleteOutfit", "NoPromptRenameOutfit", "NoPromptSaveAvatar", "NoPromptSaveAvatarThumbnailCustomization", "NoPromptSetFavorite", "NoPromptUpdateOutfit", "PerformCreateOutfitWithDescription", "PerformDeleteOutfit", "PerformRenameOutfit", "PerformSaveAvatarWithDescription", "PerformSetFavorite", "PerformUpdateOutfit", "SetAllowInventoryReadAccess"}},
+    {"BrowserService", {"EmitHybridEvent", "ExecuteJavaScript", "OpenBrowserWindow", "OpenNativeOverlay", "ReturnToJavaScript", "SendCommand"}},
+    {"CaptureService", {"CreatePostAsync", "DeleteCapture", "DeleteCapturesAsync", "DeleteVideoCapture", "DeleteVideoCaptureAsync", "GetCaptureFilePathAsync", "GetCaptureUploadDataAsync", "RetrieveCaptures", "SaveCaptureObjectToExternalStorage", "SaveCaptureToExternalStorage", "SaveCapturesToExternalStorageAsync", "SaveScreenshotCapture", "SaveVideoCaptureToExternalStorage", "UploadCaptureAndPostMoment", "UploadPostAsync"}},
+    {"ContentProvider", {"SetBaseUrl"}},
+    {"CreatorStoreService", {"PerformCreatorStorePurchase"}},
+    {"DataModel", {"Load", "OpenScreenshotsFolder", "OpenVideosFolder"}},
+    {"FileManagerService", {"ListFilesInFolderAsync", "OpenFileInWebBrowser", "OpenFolder", "RevealFileInFolder"}},
+    {"FilePickerService", {"PickFilesAsync"}},
+    {"FriendsCallingService", {"StartCall"}},
+    {"GuiService", {"OpenBrowserWindow", "OpenNativeOverlay"}},
+    {"HttpRbxApiService", {"GetAsync", "GetAsyncFullUrl", "PostAsync", "PostAsyncFullUrl", "RequestAsync", "RequestLimitedAsync"}},
+    {"HttpService", {"RequestInternal"}},
+    {"InsertService", {"GetLocalFileContents", "LoadLocalAsset"}},
+    {"LinkingService", {"OpenUrl"}},
+    {"LogService", {"ExecuteScript"}},
+    {"MarketplaceService", {"GetRobuxBalance", "GetUserSubscriptionDetailsInternalAsync", "GetUserSubscriptionPaymentHistoryAsync", "PerformBulkPurchase", "PerformCancelSubscription", "PerformPurchase", "PerformPurchaseV2", "PerformSubscriptionPurchase", "PerformSubscriptionPurchaseV2", "PerformSubscriptionPurchaseV3Async", "PerformSubscriptionPurchaseWithRobuxAsync", "PrepareCollectiblesPurchase", "PromptBulkPurchase", "PromptBundlePurchase", "PromptCancelSubscription", "PromptCollectiblesPurchase", "PromptGamePassPurchase", "PromptNativePurchase", "PromptNativePurchaseWithContext", "PromptNativePurchaseWithLocalPlayer", "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId", "PromptNativePurchaseWithPaymentSessionId", "PromptPremiumPurchase", "PromptProductPurchase", "PromptPurchase", "PromptRobloxPurchase", "PromptRobloxSubscriptionPurchase", "PromptSubscriptionPurchase", "PromptThirdPartyPurchase", "PromptVIPServerPurchase", "RedeemGamePassFreeTrial"}},
+    {"MessageBusService", {"Call", "GetLast", "MakeRequest", "Publish", "PublishProtocolMethodRequest", "PublishProtocolMethodResponse", "SetRequestHandler", "Subscribe", "SubscribeToProtocolMethodRequest", "SubscribeToProtocolMethodResponse"}},
+    {"OpenCloudService", {"GetApiV1", "HttpRequestAsync", "InvokeAsync"}},
+    {"PermissionsService", {"SetPermissions"}},
+    {"PlatformCloudStorageService", {"GetUserDataAsync", "SetUserDataAsync"}},
+    {"Player", {"AddToBlockList", "UpdatePlayerBlocked"}},
+    {"Players", {"ReportAbuse", "ReportAbuseV3", "ReportAvatarAbuse", "ReportChatAbuse"}},
+    {"ScriptContext", {"AddCoreScriptLocal"}},
+    {"ScriptProfilerService", {"SaveScriptProfilingData"}},
+    {"SocialService", {"InvokeIrisInvite"}},
+    {"TextChatService", {"SendUniverseChatMessageAsync", "SendUniverseChatPresetAsync"}},
+    {"VirtualFileSystem", {"ListAsync", "ReadAsync", "WriteAsync"}},
+    {"WebViewService", {"MutateWindow", "OpenWindow", "OpenWindowV2"}},
+};
+static const std::unordered_set<std::string_view> kDangerousMethodNames = {
+    "AddCoreScriptLocal", "AddToBlockList", "Call", "CreatePostAsync", "DeleteCapture", "DeleteCapturesAsync", "DeleteVideoCapture", "DeleteVideoCaptureAsync",
+    "EmitHybridEvent", "ExecuteJavaScript", "ExecuteScript", "GetApiV1", "GetAsync", "GetAsyncFullUrl", "GetCaptureFilePathAsync", "GetCaptureUploadDataAsync",
+    "GetCredentialsHeaders", "GetDeviceAccessToken", "GetDeviceIntegrityToken", "GetDeviceIntegrityTokenYield", "GetLast", "GetLocalFileContents", "GetRobuxBalance", "GetUserDataAsync",
+    "GetUserSubscriptionDetailsInternalAsync", "GetUserSubscriptionPaymentHistoryAsync", "HttpRequestAsync", "InvokeAsync", "InvokeIrisInvite", "ListAsync", "ListFilesInFolderAsync", "Load",
+    "LoadLocalAsset", "MagicLogin", "MakeRequest", "MutateWindow", "NoPromptApplyProfileConfiguration", "NoPromptCreateOutfit", "NoPromptDeleteOutfit", "NoPromptRenameOutfit",
+    "NoPromptSaveAvatar", "NoPromptSaveAvatarThumbnailCustomization", "NoPromptSetFavorite", "NoPromptUpdateOutfit", "OpenBrowserWindow", "OpenFileInWebBrowser", "OpenFolder", "OpenNativeOverlay",
+    "OpenScreenshotsFolder", "OpenUrl", "OpenVideosFolder", "OpenWindow", "OpenWindowV2", "PerformBulkPurchase", "PerformCancelSubscription", "PerformCreateOutfitWithDescription",
+    "PerformCreatorStorePurchase", "PerformDeleteOutfit", "PerformPurchase", "PerformPurchaseV2", "PerformRenameOutfit", "PerformSaveAvatarWithDescription", "PerformSetFavorite", "PerformSubscriptionPurchase",
+    "PerformSubscriptionPurchaseV2", "PerformSubscriptionPurchaseV3Async", "PerformSubscriptionPurchaseWithRobuxAsync", "PerformUpdateOutfit", "PickFilesAsync", "PostAsync", "PostAsyncFullUrl", "PrepareCollectiblesPurchase",
+    "PromptBulkPurchase", "PromptBundlePurchase", "PromptCancelSubscription", "PromptCollectiblesPurchase", "PromptGamePassPurchase", "PromptNativePurchase", "PromptNativePurchaseWithContext", "PromptNativePurchaseWithLocalPlayer",
+    "PromptNativePurchaseWithLocalPlayerWithPaymentSessionId", "PromptNativePurchaseWithPaymentSessionId", "PromptPremiumPurchase", "PromptProductPurchase", "PromptPurchase", "PromptRobloxPurchase", "PromptRobloxSubscriptionPurchase", "PromptSubscriptionPurchase",
+    "PromptThirdPartyPurchase", "PromptVIPServerPurchase", "Publish", "PublishProtocolMethodRequest", "PublishProtocolMethodResponse", "ReadAsync", "RedeemGamePassFreeTrial", "ReportAbuse",
+    "ReportAbuseV3", "ReportAvatarAbuse", "ReportChatAbuse", "RequestAsync", "RequestInternal", "RequestLimitedAsync", "RetrieveCaptures", "ReturnToJavaScript",
+    "RevealFileInFolder", "SaveCaptureObjectToExternalStorage", "SaveCaptureToExternalStorage", "SaveCapturesToExternalStorageAsync", "SaveScreenshotCapture", "SaveScriptProfilingData", "SaveVideoCaptureToExternalStorage", "SendCommand",
+    "SendUniverseChatMessageAsync", "SendUniverseChatPresetAsync", "SetAllowInventoryReadAccess", "SetBaseUrl", "SetPermissions", "SetRequestHandler", "SetUserDataAsync", "StartCall",
+    "Subscribe", "SubscribeToProtocolMethodRequest", "SubscribeToProtocolMethodResponse", "UpdatePlayerBlocked", "UploadCaptureAndPostMoment", "UploadPostAsync", "WriteAsync",
+};
+
+bool IsBlockedServiceMethod(const char* className, std::string_view method)
+{
+    if (!className || !className[0])
+        return false;
+    auto it = kBlockedServiceMethods.find(className);
+    if (it == kBlockedServiceMethods.end())
+        return false;
+    return it->second.find(method) != it->second.end();
+}
+
+static bool IsBlockedMethodOnInstance(lua_State* L, int idx, std::string_view key)
+{
+    if (kDangerousMethodNames.find(key) == kDangerousMethodNames.end())
+        return false;
+    if (!lua_isuserdata(L, idx))
+        return false;
+    void* ud = lua_touserdata(L, idx);
+    if (!ud || !Reflection::can_read(reinterpret_cast<uintptr_t>(ud), sizeof(uintptr_t)))
+        return false;
+    const uintptr_t inst = *reinterpret_cast<uintptr_t*>(ud);
+    if (!inst)
+        return false;
+    char cls[128]{};
+    if (!Reflection::get_class_name(inst, cls, sizeof(cls)))
+        return false;
+    return IsBlockedServiceMethod(cls, key);
+}
+
 namespace
 {
-constexpr int kBlockListSchemaVersion = 4;
+std::mutex g_remoteSpyMutex;
+std::vector<std::string> g_remoteSpyLog;
+}
+
+void RemoteSpyRecord(lua_State* L, std::string_view method)
+{
+    std::string line(method);
+    line += "(";
+    const int n = lua_gettop(L);
+    for (int i = 2; i <= n && i <= 8; ++i)
+    {
+        if (i > 2)
+            line += ", ";
+        if (lua_isstring(L, i) || lua_isnumber(L, i))
+        {
+            size_t len = 0;
+            const char* sv = lua_tolstring(L, i, &len);
+            if (sv)
+            {
+                std::string val(sv, len > 64 ? 64 : len);
+                for (char& ch : val)
+                    if (ch == 10 || ch == 13)
+                        ch = 32;
+                line += 34;
+                line += val;
+                if (len > 64)
+                    line += "...";
+                line += 34;
+            }
+        }
+        else if (lua_isboolean(L, i))
+            line += lua_toboolean(L, i) ? "true" : "false";
+        else
+        {
+            const char* tn = luaL_typename(L, i);
+            line += tn ? tn : "?";
+        }
+    }
+    line += ")";
+    std::lock_guard<std::mutex> lock(g_remoteSpyMutex);
+    g_remoteSpyLog.push_back(std::move(line));
+    if (g_remoteSpyLog.size() > 512)
+        g_remoteSpyLog.erase(g_remoteSpyLog.begin());
+}
+
+int GetRemoteSpy(lua_State* L)
+{
+    lua_newtable(L);
+    std::lock_guard<std::mutex> lock(g_remoteSpyMutex);
+    int i = 0;
+    for (const auto& line : g_remoteSpyLog)
+        lua_pushlstring(L, line.c_str(), line.size()), lua_rawseti(L, -2, ++i);
+    return 1;
+}
+
+namespace
+{
+constexpr int kBlockListSchemaVersion = 5;
 
 std::shared_mutex g_blockListMutex;
 std::set<std::string, std::less<>> g_disabled_funcs;
@@ -258,6 +394,13 @@ const char* const kDefaultDisabledFuncNames[] = {
     "SignalUpdateOutfitPermissionDenied",
 };
 const char* const kDefaultDisabledServiceNames[] = {
+    "AccountService",
+    "MessageBusService",
+    "OpenCloudService",
+    "HttpRbxApiService",
+    "ScriptContext",
+    "ScriptProfilerService",
+    "WebViewService",
     "FileManagerService",
     "TextChatService",
     "CaptureService",
@@ -321,6 +464,7 @@ void LoadBlockListConfig()
     status.schemaVersion = kBlockListSchemaVersion;
     int loaded_schema = kBlockListSchemaVersion;
     const auto path = BlockListConfigPath();
+    bool configOpened = false;
     if (!path.empty())
     {
         try
@@ -328,6 +472,7 @@ void LoadBlockListConfig()
             std::ifstream in(path, std::ios::binary);
             if (in)
             {
+                configOpened = true;
                 nlohmann::json root;
                 try
                 {
@@ -406,29 +551,12 @@ void LoadBlockListConfig()
         // blocked" policy. g_disabled_funcs / g_disabled_services hold entries whose
         // block is disabled (allowed), so make sure every default-dangerous entry
         // is NOT in those sets and therefore starts blocked.
-        if (loaded_schema < kBlockListSchemaVersion)
+        if (!configOpened || loaded_schema < kBlockListSchemaVersion)
         {
             for (const char* name : kDefaultDisabledFuncNames)
                 g_disabled_funcs.erase(name);
             for (const char* name : kDefaultDisabledServiceNames)
                 g_disabled_services.insert(name);
-        }
-        else if (loaded_schema == 2)
-        {
-            // Schema 2 predates CaptureService being default-off; keep the rest of
-            // the user's explicit service choices intact.
-            g_disabled_services.erase("CaptureService");
-        }
-
-        // Schemas before 4 were written while AvatarEditorService and friends were
-        // hard-blocked, so existing configs carry them as "blocked" even though
-        // they are default-off now. Make sure the default-dangerous services stay
-        // blocked unless the user explicitly re-enabled the block in a schema >= 4
-        // config (Settings > Blocklist).
-        if (loaded_schema < kBlockListSchemaVersion)
-        {
-            for (const char* name : kDefaultDisabledServiceNames)
-                g_disabled_services.erase(name);
         }
 
         // Drop names that are not in the current blocklist (e.g. from an older
@@ -755,10 +883,26 @@ static bool SafeReadPtr(uintptr_t addr, uintptr_t& out)
 {
     if (!addr || addr < 0x10000)
         return false;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (VirtualQuery(reinterpret_cast<const void*>(addr), &mbi, sizeof(mbi)) != sizeof(mbi))
-        return false;
-    if ((mbi.State & MEM_COMMIT) == 0 || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) != 0)
+    // Parent walks hit the same heap region repeatedly; cache the last
+    // VirtualQuery result per thread so the hot index path stops paying a
+    // kernel transition per hop.
+    struct QueryCache
+    {
+        uintptr_t base = 0;
+        uintptr_t end = 0;
+        bool committed = false;
+    };
+    thread_local QueryCache cache;
+    if (addr < cache.base || addr + sizeof(uintptr_t) > cache.end)
+    {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (VirtualQuery(reinterpret_cast<const void*>(addr), &mbi, sizeof(mbi)) != sizeof(mbi))
+            return false;
+        cache.base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+        cache.end = cache.base + mbi.RegionSize;
+        cache.committed = (mbi.State & MEM_COMMIT) != 0 && (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0;
+    }
+    if (!cache.committed)
         return false;
     out = *reinterpret_cast<const uintptr_t*>(addr);
     return true;
@@ -1255,7 +1399,6 @@ int namecall_hook(lua_State* L)
             luaL_error(L, "attempt to access blocked function '%.*s'", static_cast<int>(key.size()), key.data());
             return 0;
         }
-
         if (push_executor_method(L, key))
         {
             Closure* method = clvalue(luaA_toobject(L, -1));
@@ -1272,6 +1415,8 @@ int namecall_hook(lua_State* L)
             }
             lua_pop(L, 1);
         }
+        if (key == "FireServer" || key == "InvokeServer" || key == "FireAllClients" || key == "InvokeClient")
+            RemoteSpyRecord(L, key);
         if (key == "HttpGet" || key == "HttpGetAsync")
             return RecordNamecallResult(L, entryNargs, module::core::environment::c_http::http_get(L));
         else if (key == "HttpPost" || key == "HttpPostAsync")
@@ -1408,6 +1553,13 @@ void initialize_hooks(lua_State* L)
     int original_top = lua_gettop(L);
 
     lua_getglobal(L, "game");
+    const int GameType = lua_type(L, -1);
+    if (GameType != LUA_TUSERDATA && GameType != LUA_TTABLE)
+    {
+        LOGF("Hooks", "initialize_hooks skipped: game global is %s", lua_typename(L, GameType));
+        lua_settop(L, original_top);
+        return;
+    }
 
     luaL_getmetafield(L, -1, "__index");
     if (lua_type(L, -1) == LUA_TFUNCTION)

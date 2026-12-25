@@ -28,4 +28,5 @@ void SetThreadCapabilities(lua_State* L, int Level, uintptr_t Capabilities);
 void SetIdentity(lua_State* Thread, int Identity, bool IsInstance);
 
 lua_State* GetLuaState(uintptr_t ScriptContext, uintptr_t Identity, uintptr_t Script);
+const char* CurrentStepPhase();
 } // namespace task_scheduler

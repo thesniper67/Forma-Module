@@ -1006,8 +1006,8 @@ int get_comm_channel(lua_State* L)
     }
     if (missing)
     {
-        luaL_error(L, "get_comm_channel: invalid channel id");
-        return 0;
+        lua_pushnil(L);
+        return 1;
     }
 
     if (isSameVm)

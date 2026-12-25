@@ -15,6 +15,8 @@ static int funcnameinc = 0;
 
 int getinstances(lua_State* L);
 int getnilinstances(lua_State* L);
+    static int getobjectparents(lua_State* L);
+    static int getremote(lua_State* L);
 int isnetworkowner(lua_State* L);
 int getspecialinfo(lua_State* L);
 int getthreads(lua_State* L);

@@ -11,6 +11,7 @@
 #include "utils/utils.hpp"
 
 #include <cstring>
+#include <lapi.h>
 
 // Global EnvironmentAPI instance
 EnvironmentAPI _g_Environment;
@@ -317,22 +318,21 @@ uintptr_t FindClientFlagStorage(const char* Name, ClientFlagKind& Kind)
 // critical ones are read from their storage bytes instead.
 namespace LuauClientFlags
 {
-// 0.751.0.7511602 (version-c1f9d027352b4852) Luau fast-flag storage bytes.
-// In this build each flag value sits at the start of its record with the name
-// pointer at +0x8 (the previous 0.751 build's storage addresses were 0x10
-// lower). SaltedInterningTable is enabled in the client; the module's string
+// 0.751.0.7511605 (version-52ce6b53b208434f) Luau fast-flag storage bytes.
+// Each flag value sits at the start of its record with the name pointer at
+// +0x8. SaltedInterningTable is enabled in the client; the module's string
 // code must use the same salted string-table path or name lookups against
 // client-created tables (globals such as task/game) fail nondeterministically.
 // IsYieldableSimplify / LoadExplicitGcDisable are not exposed by the 0.751
 // dumps; keep them at their compile defaults instead of reading stale 0.750
 // addresses.
-static uintptr_t SaltedInterningTable = REBASE(0x872A970);
-static uintptr_t BufferCage = REBASE(0x8729B00);
+static uintptr_t SaltedInterningTable = REBASE(0x872A9C0);
+static uintptr_t BufferCage = REBASE(0x8729B30);
 static uintptr_t IsYieldableSimplify = 0;
 static uintptr_t LoadExplicitGcDisable = 0;
-static uintptr_t GcTraceUdata = REBASE(0x8729B60);
-static uintptr_t RuntimeFeedback = REBASE(0x8729B40);
-static uintptr_t GcHeapShrinkFix = REBASE(0x8729B20);
+static uintptr_t GcTraceUdata = REBASE(0x8729B90);
+static uintptr_t RuntimeFeedback = REBASE(0x8729B70);
+static uintptr_t GcHeapShrinkFix = REBASE(0x8729B50);
 } // namespace LuauClientFlags
 
 static bool ReadLuauClientFlag(uintptr_t Address)
@@ -347,6 +347,14 @@ static bool ReadLuauClientFlag(uintptr_t Address)
     {
         return false;
     }
+}
+
+void SyncClientLuauFlagsFromState(lua_State* L)
+{
+    if (!L || !L->global)
+        return;
+    if (L->global->strt.saltmult != 0 || L->global->strt.saltadd != 0)
+        FFlag::LuauSaltedInterningTable.value = true;
 }
 
 void SyncClientLuauFlags()
@@ -527,6 +535,8 @@ static void RegisterSnakeCaseAliases(lua_State* L)
         {"get_metafield", "getmetafield"},
         {"get_namecall_method", "getnamecallmethod"},
         {"get_nil_instances", "getnilinstances"},
+        {"get_object_parents", "getobjectparents"},
+        {"get_remote", "getremote"},
         {"get_raw_metatable", "getrawmetatable"},
         {"get_reg", "getreg"},
         {"get_render_stepped_list", "getrendersteppedlist"},
@@ -644,12 +654,19 @@ int EnvironmentAPI::ImportClientGlobals(lua_State* L, LuaTable* Source)
     L->top++;
     int Imported = 0;
     int Skipped = 0;
+    int SourceGameType = -1;
+    unsigned int SourceGameHash = 0;
     lua_pushnil(L);
     while (lua_next(L, -2) != 0)
     {
 
         // stack: source, key, value
         const char* KeyName = (lua_type(L, -2) == LUA_TSTRING) ? lua_tostring(L, -2) : nullptr;
+        if (KeyName && strcmp(KeyName, "game") == 0)
+        {
+            SourceGameType = lua_type(L, -1);
+            SourceGameHash = tsvalue(luaA_toobject(L, -2))->hash;
+        }
         const bool Excluded =
             KeyName && (strcmp(KeyName, "_G") == 0 || strcmp(KeyName, "_ENV") == 0 || strcmp(KeyName, "script") == 0);
         const bool ValueIsSource =
@@ -681,7 +698,21 @@ int EnvironmentAPI::ImportClientGlobals(lua_State* L, LuaTable* Source)
     lua_pop(L, 1);
 
     // drop source table
-    LOGF("Environment", "Imported %d client global(s) into executor proxy (skipped %d)", Imported, Skipped);
+    lua_getglobal(L, "game");
+    const int ProxyGameType = lua_type(L, -1);
+    lua_pop(L, 1);
+    lua_pushlstring(L, "game", 4);
+    const unsigned int LocalGameHash = tsvalue(luaA_toobject(L, -1))->hash;
+    lua_rawget(L, LUA_GLOBALSINDEX);
+    const int RawGameType = lua_type(L, -1);
+    lua_pop(L, 1);
+    LOGF("Environment",
+         "Imported %d client global(s) into executor proxy (skipped %d) source_game_type=%d proxy_game_type=%d "
+         "source_hash=0x%08X local_hash=0x%08X raw_game_type=%d strt_saltmult=0x%08X strt_saltadd=0x%08X "
+         "strt_size=%u strt_shift=%u salted_flag=%d",
+         Imported, Skipped, SourceGameType, ProxyGameType, SourceGameHash, LocalGameHash, RawGameType,
+         L->global->strt.saltmult, L->global->strt.saltadd, L->global->strt.size, L->global->strt.hashshift,
+         FFlag::LuauSaltedInterningTable ? 1 : 0);
     return Imported;
 }
 void EnvironmentAPI::initalizeEnvironment(lua_State* L)

@@ -321,6 +321,102 @@ ID3D11Device* module::core::graphics::c_graphics::get_device()
     return graphics->d3d11_device;
 }
 
+namespace
+{
+struct DummySwapState
+{
+    HWND hwnd = nullptr;
+    IDXGISwapChain* swapchain = nullptr;
+    void** shadow = nullptr;
+};
+DummySwapState g_dummy_swap;
+}
+
+bool module::core::graphics::c_graphics::install_dummy_present_hook()
+{
+    if (g_dummy_swap.swapchain)
+        return true;
+    WNDCLASSEXW wc{};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = DefWindowProcW;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.lpszClassName = L"FormaDummySwap";
+    RegisterClassExW(&wc);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr,
+                                wc.hInstance, nullptr);
+    if (!hwnd)
+        return false;
+    DXGI_SWAP_CHAIN_DESC desc{};
+    desc.BufferCount = 1;
+    desc.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+    desc.OutputWindow = hwnd;
+    desc.SampleDesc.Count = 1;
+    desc.Windowed = TRUE;
+    desc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
+    IDXGISwapChain* sc = nullptr;
+    ID3D11Device* dev = nullptr;
+    ID3D11DeviceContext* ctx = nullptr;
+    D3D_FEATURE_LEVEL fl{};
+    if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
+                                             D3D11_SDK_VERSION, &desc, &sc, &dev, &fl, &ctx)))
+        return false;
+    void** vt = *reinterpret_cast<void***>(sc);
+    constexpr size_t vtable_size = 18;
+    void** shadow = new void*[vtable_size];
+    memcpy(shadow, vt, sizeof(void*) * vtable_size);
+    shadow[8] = reinterpret_cast<void*>(&hk_present_dummy);
+    *reinterpret_cast<void***>(sc) = shadow;
+    g_dummy_swap.hwnd = hwnd;
+    g_dummy_swap.swapchain = sc;
+    g_dummy_swap.shadow = shadow;
+    if (ctx)
+        ctx->Release();
+    if (dev)
+        dev->Release();
+    LOGF("Graphics", "Dummy swapchain Present hook installed (offset-independent fallback)");
+    return true;
+}
+
+HRESULT WINAPI module::core::graphics::c_graphics::hk_present_dummy(IDXGISwapChain* sc, UINT sync, UINT flags)
+{
+    auto* self = graphics.get();
+    if (!self || !sc)
+        return S_OK;
+    if (sc == g_dummy_swap.swapchain)
+        return S_OK;
+    self->swapchain = sc;
+    ID3D11Device* dev = nullptr;
+    if (SUCCEEDED(sc->GetDevice(__uuidof(ID3D11Device), reinterpret_cast<void**>(&dev))) && dev)
+    {
+        self->d3d11_device = dev;
+        dev->GetImmediateContext(&self->d3d11_devicecontext);
+    }
+    DXGI_SWAP_CHAIN_DESC desc{};
+    if (SUCCEEDED(sc->GetDesc(&desc)))
+        self->window_handle = desc.OutputWindow;
+    void** vt = *reinterpret_cast<void***>(sc);
+    constexpr size_t vtable_size = 18;
+    static void** shadow = nullptr;
+    if (!shadow)
+    {
+        shadow = new void*[vtable_size];
+        memcpy(shadow, vt, sizeof(void*) * vtable_size);
+    }
+    self->org_present = reinterpret_cast<present_t>(vt[8]);
+    shadow[8] = reinterpret_cast<void*>(&hk_present);
+    self->org_resize_buffer = reinterpret_cast<resize_buffer_t>(vt[13]);
+    shadow[13] = reinterpret_cast<void*>(&hk_resize_buffers);
+    *reinterpret_cast<void***>(sc) = shadow;
+    if (self->window_handle)
+        self->org_window_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
+            self->window_handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hk_wndproc)));
+    install_raw_input_hooks();
+    self->is_initialized = true;
+    LOGF("Graphics", "Renderer initialized via dummy swapchain fallback");
+    return hk_present(sc, sync, flags);
+}
+
 void module::core::graphics::c_graphics::initialize()
 {
     if (is_initialized)
@@ -345,6 +441,8 @@ void module::core::graphics::c_graphics::initialize()
     }
     if (!ready)
     {
+        if (install_dummy_present_hook())
+            return;
         LOGF("Graphics", "RenderJob swapchain was not ready after 30 seconds; initialization skipped");
         return;
     }
