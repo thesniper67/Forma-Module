@@ -330,7 +330,7 @@ struct DummySwapState
     void** shadow = nullptr;
 };
 DummySwapState g_dummy_swap;
-} // namespace
+}
 
 bool module::core::graphics::c_graphics::install_dummy_present_hook()
 {
@@ -409,8 +409,8 @@ HRESULT WINAPI module::core::graphics::c_graphics::hk_present_dummy(IDXGISwapCha
     shadow[13] = reinterpret_cast<void*>(&hk_resize_buffers);
     *reinterpret_cast<void***>(sc) = shadow;
     if (self->window_handle)
-        self->org_window_proc = reinterpret_cast<WNDPROC>(
-            SetWindowLongPtrW(self->window_handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hk_wndproc)));
+        self->org_window_proc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(
+            self->window_handle, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&hk_wndproc)));
     install_raw_input_hooks();
     self->is_initialized = true;
     LOGF("Graphics", "Renderer initialized via dummy swapchain fallback");
