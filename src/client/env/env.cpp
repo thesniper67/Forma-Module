@@ -10,8 +10,9 @@
 #include "handler/tp_handler.hpp"
 #include "utils/utils.hpp"
 
-#include <cstring>
 #include <lapi.h>
+
+#include <cstring>
 
 // Global EnvironmentAPI instance
 EnvironmentAPI _g_Environment;
