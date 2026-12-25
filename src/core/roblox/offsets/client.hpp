@@ -129,9 +129,9 @@ constexpr uintptr_t IdentityStructCapabilityResolver = 0x30;
 
 namespace Flags
 {
-const uintptr_t LockViolationInstanceCrash = REBASE(0x870BC88);
-const uintptr_t LockViolationScriptCrash = REBASE(0x86BE278);
-const uintptr_t TaskSchedulerTargetFps = REBASE(0x86DBE98);
+const uintptr_t LockViolationInstanceCrash = REBASE(0x870BCD8);
+const uintptr_t LockViolationScriptCrash = REBASE(0x86BE2A8);
+const uintptr_t TaskSchedulerTargetFps = REBASE(0x86DBE80);
 } // namespace Flags
 
 namespace Bytecode
