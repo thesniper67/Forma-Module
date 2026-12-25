@@ -6,8 +6,8 @@
 #include "client/env/libs/oth/oth.hpp"
 #include "client/env/libs/reflection/reflection.hpp"
 #include "client/env/libs/signals/signals.hpp"
-#include "core/globals.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/globals.hpp"
 
 #include <lapi.h>
 #include <ldebug.h>

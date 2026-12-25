@@ -12,8 +12,7 @@ namespace gc_guard
 {
 constexpr size_t kHeadroomBytes = 64ull * 1024ull * 1024ull;
 
-template <typename GlobalState>
-inline size_t raise(GlobalState* g)
+template <typename GlobalState> inline size_t raise(GlobalState* g)
 {
     const size_t old = g->GCthreshold;
     if (old <= SIZE_MAX - kHeadroomBytes)
@@ -21,10 +20,9 @@ inline size_t raise(GlobalState* g)
     return old;
 }
 
-template <typename GlobalState>
-inline void restore(GlobalState* g, size_t old)
+template <typename GlobalState> inline void restore(GlobalState* g, size_t old)
 {
     if (g && g->GCthreshold > old)
         g->GCthreshold = old;
 }
-}
+} // namespace gc_guard

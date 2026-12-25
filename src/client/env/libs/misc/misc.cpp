@@ -9,7 +9,6 @@
 #include "client/env/libs/script/script.hpp"
 #include "client/env/yielding/yielding.hpp"
 #include "core/diagnostics/log.hpp"
-#include "core/gc_guard.hpp"
 #include "core/embed/embedded_scripts.hpp"
 #include "core/execution/execution.hpp"
 #include "core/gc_guard.hpp"
