@@ -82,6 +82,9 @@ struct ApiV2
     const char* (*module_trust_state)(void);
     int (*selftest)(char* out, uint32_t cap);
     int (*console_action)(int action);
+    // Registers a thread as hidden from introspection. Returns 1 when the
+    // emulator accepted the TID, 0 when stealth is off or the table is full.
+    int (*hide_thread)(uint32_t tid);
 };
 
 using AttachV2Fn = void (*)(const ApiV2*);

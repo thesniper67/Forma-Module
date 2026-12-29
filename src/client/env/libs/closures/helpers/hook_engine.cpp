@@ -469,10 +469,18 @@ static bool PopBuiltinPcallFrameIfMatch(lua_State* L, int ciDepth)
 
 inline int HookCDispatcher(lua_State* L);
 static const char* strip_error_location(const char* msg, size_t len, size_t& outLen);
+static inline bool TraceExec(lua_State* L);
 
 static void ThrowFormattedDispatcherError(lua_State* L, int callerWhereLevel = 1)
 {
     EndNamecallFrame(L);
+    if (TraceExec(L))
+    {
+        const char* errStr = (lua_gettop(L) >= 1 && lua_isstring(L, -1)) ? lua_tostring(L, -1) : "";
+        LOGF("Trace", "ThrowFormattedDispatcherError top=%p base=%p depth=%d ci=%p err='%.160s'",
+             reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+             static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), errStr ? errStr : "");
+    }
     if (lua_isstring(L, -1))
     {
         size_t len = 0;
@@ -504,8 +512,17 @@ static void ThrowFormattedDispatcherError(lua_State* L, int callerWhereLevel = 1
     lua_error(L);
 }
 
+static inline bool TraceExec(lua_State* L)
+{
+    return L && L->userdata && static_cast<RobloxExtraSpace*>(L->userdata)->Capabilities == Shared::MaxCapabilities;
+}
+
 int DispatchContinuation(lua_State* L, int status)
 {
+    if (TraceExec(L))
+        LOGF("Trace", "DispatchContinuation status=%d top=%p base=%p depth=%d ci=%p flags=0x%X", status,
+             reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+             static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
     EndNamecallFrame(L);
     const int ciDepth = int(L->ci - L->base_ci);
     if (PopBuiltinPcallFrameIfMatch(L, ciDepth))
@@ -596,6 +613,10 @@ struct BuiltinPcallDepthGuard
 static inline int call_referenced_function(lua_State* L, int ref, bool allowBuiltinPcall = true,
                                            int callerWhereLevel = 1)
 {
+    if (TraceExec(L))
+        LOGF("Trace", "call_referenced ref=%d top=%p base=%p depth=%d ci=%p flags=0x%X", ref,
+             reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+             static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
     // If the next C->Lua transition would reach LUAI_MAXCCALLS, raise from the
     // dispatcher with the caller's source:line so Luau stack walkers do not lose
     // the invoking frame (pusherror omits location when L->ci is a C frame).
@@ -644,6 +665,13 @@ static inline int call_referenced_function(lua_State* L, int ref, bool allowBuil
         }
 
         const bool ok = lua_gettop(L) >= 1 && lua_toboolean(L, 1) != 0;
+        if (TraceExec(L))
+        {
+            const char* errStr = (!ok && lua_gettop(L) >= 2 && lua_isstring(L, 2)) ? lua_tostring(L, 2) : "";
+            LOGF("Trace", "call_referenced pcall done ok=%d top=%p base=%p depth=%d err='%.160s'", ok ? 1 : 0,
+                 reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+                 static_cast<int>(L->ci - L->base_ci), errStr ? errStr : "");
+        }
         if (lua_gettop(L) >= 1)
             lua_remove(L, 1);
         if (!ok)
@@ -823,6 +851,10 @@ static bool TryForwardBadInstanceMetamethodCall(lua_State* L, Closure* current, 
 inline int NewCClosureDispatcher(lua_State* L)
 {
     Closure* current = curr_func(L);
+    if (TraceExec(L))
+        LOGF("Trace", "NewCClosureDispatcher cl=%p top=%p base=%p depth=%d flags=0x%X", reinterpret_cast<void*>(current),
+             reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+             static_cast<int>(L->ci - L->base_ci), L->ci ? L->ci->flags : 0);
     int fwdRes = 0;
     if (TryForwardBadInstanceMetamethodCall(L, current, fwdRes))
         return fwdRes;
@@ -845,6 +877,10 @@ inline int NewCClosureDispatcher(lua_State* L)
 inline int HookCDispatcher(lua_State* L)
 {
     Closure* current = curr_func(L);
+    if (TraceExec(L))
+        LOGF("Trace", "HookCDispatcher cl=%p top=%p base=%p depth=%d flags=0x%X", reinterpret_cast<void*>(current),
+             reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+             static_cast<int>(L->ci - L->base_ci), L->ci ? L->ci->flags : 0);
 
     int hookRef = LUA_NOREF;
     int originalRef = LUA_NOREF;

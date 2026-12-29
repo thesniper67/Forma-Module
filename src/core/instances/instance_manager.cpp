@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/instances/instance_manager.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -1083,7 +1084,7 @@ void ControlServerLoop(ManagerState* state)
 
         try
         {
-            std::thread(HandleControlConnection, state, client).detach();
+            EmuThreads::Spawn(HandleControlConnection, state, client).detach();
         }
         catch (...)
         {
@@ -1334,14 +1335,14 @@ void InitializeImpl()
 
     if (state.listenSocket != INVALID_SOCKET)
     {
-        std::thread(ControlServerLoop, &state).detach();
+        EmuThreads::Spawn(ControlServerLoop, &state).detach();
         Health::SetComponent("Instances", true, "control listener ready");
     }
     else
     {
         Health::SetComponent("Instances", true, "registry only (no control listener)");
     }
-    std::thread(RegistryWatcherLoop, &state).detach();
+    EmuThreads::Spawn(RegistryWatcherLoop, &state).detach();
 
     g_initialized.store(true, std::memory_order_release);
 }
@@ -1563,9 +1564,9 @@ static uint64_t DispatchScriptImpl(const std::string& script, DispatchMode mode,
         try
         {
             if (target.isSelf || target.id == selfId)
-                std::thread(DispatchLocalWorker, &state, batch, i, payload).detach();
+                EmuThreads::Spawn(DispatchLocalWorker, &state, batch, i, payload).detach();
             else
-                std::thread(DispatchRemoteWorker, &state, batch, i, payload, target).detach();
+                EmuThreads::Spawn(DispatchRemoteWorker, &state, batch, i, payload, target).detach();
         }
         catch (const std::exception& error)
         {

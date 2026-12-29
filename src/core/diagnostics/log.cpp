@@ -19,7 +19,7 @@ constexpr uint32_t RgbaU32(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 }
 
 constexpr DWORD kMaxLogBytes = 5u * 1024u * 1024u;
-constexpr unsigned kFlushEveryNWrites = 64u;
+constexpr unsigned kFlushEveryNWrites = 1u;
 
 int ClampFormattedLength(int formatted, size_t bufferSize)
 {

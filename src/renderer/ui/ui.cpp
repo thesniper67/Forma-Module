@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "renderer/ui/ui.hpp"
 
 #include "client/env/hooks/hooks.hpp"
@@ -58,6 +59,40 @@ uint64_t g_keysReleased[kSnapKeys / 64] = {};
 uint64_t g_keysRepeated[kSnapKeys / 64] = {};
 std::atomic<float> g_availX{0.f}, g_availY{0.f};
 std::atomic<float> g_cursorX{0.f}, g_cursorY{0.f};
+
+std::string read_launch_mode()
+{
+    wchar_t buf[MAX_PATH]{};
+    const DWORD len = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH)
+        return "emulator";
+    std::wstring path(buf, len);
+    path += L"\\Forma\\launch-mode.txt";
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return "emulator";
+    std::string s((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    while (!s.empty() && (s.back() == '\r' || s.back() == '\n' || s.back() == ' ' || s.back() == '\t'))
+        s.pop_back();
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s == "injector" ? "injector" : "emulator";
+}
+
+void write_launch_mode(const std::string& mode)
+{
+    wchar_t buf[MAX_PATH]{};
+    const DWORD len = GetEnvironmentVariableW(L"APPDATA", buf, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH)
+        return;
+    std::wstring dir(buf, len);
+    dir += L"\\Forma";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring path = dir + L"\\launch-mode.txt";
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (out)
+        out << (mode == "injector" ? "injector" : "emulator");
+}
 std::atomic<float> g_cursorScreenX{0.f}, g_cursorScreenY{0.f};
 std::atomic<int> g_keyGeneration{0};
 std::atomic<bool> g_mouseState[5][5]; // [kind][button]
@@ -880,7 +915,7 @@ void save_editor_tabs_async()
     const int active = module::core::graphics::ui::c_ui::active_tab;
     g_tabs_dirty = false;
 
-    std::thread(
+    EmuThreads::Spawn(
         [path, active, snap = std::move(snapshot)]()
         {
             try
@@ -1173,7 +1208,7 @@ void game_console_poll_async()
         since = g_game_console_since;
         epoch = g_game_console_epoch.load(std::memory_order_acquire);
     }
-    std::thread(
+    EmuThreads::Spawn(
         [since, epoch]()
         {
             const std::string args = nlohmann::json{{"since", since}, {"limit", 200}}.dump();
@@ -1198,7 +1233,7 @@ void game_console_clear_async()
         g_game_console_clearing.store(false, std::memory_order_release);
         return;
     }
-    std::thread(
+    EmuThreads::Spawn(
         [epoch]()
         {
             std::string text;
@@ -2648,7 +2683,7 @@ std::deque<pending_file_open_t>& file_open_queue()
 
 void launch_open_file_dialog()
 {
-    std::thread(
+    EmuThreads::Spawn(
         []()
         {
             wchar_t path[MAX_PATH] = {};
@@ -2675,7 +2710,7 @@ void launch_open_file_dialog()
 
 void launch_save_file_dialog(std::string default_name, std::string content, bool log_file = false)
 {
-    std::thread(
+    EmuThreads::Spawn(
         [name = std::move(default_name), data = std::move(content), log_file]()
         {
             wchar_t path[MAX_PATH] = {};
@@ -3274,7 +3309,7 @@ void browser_start_search(std::string query)
         state.total_pages = 1;
     }
 
-    std::thread(
+    EmuThreads::Spawn(
         [query = std::move(query), generation]()
         {
             std::string error;
@@ -3303,7 +3338,7 @@ void browser_start_search(std::string query)
             }
 
             if (!images.empty())
-                std::thread([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
+                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
         })
         .detach();
 }
@@ -3324,7 +3359,7 @@ void browser_start_load_more()
         page = state.next_page;
     }
 
-    std::thread(
+    EmuThreads::Spawn(
         [query = std::move(query), generation, page]()
         {
             std::string error;
@@ -3355,7 +3390,7 @@ void browser_start_load_more()
             }
 
             if (!images.empty())
-                std::thread([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
+                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
         })
         .detach();
 }
@@ -5074,7 +5109,7 @@ void tool_queue_pick(float mx, float my)
 void explorer_launch_decompile_thread(std::string bytecode, std::string script_name, std::string tab_name,
                                       std::string key)
 {
-    std::thread(
+    EmuThreads::Spawn(
         [bytecode = std::move(bytecode), script_name = std::move(script_name), tab_name = std::move(tab_name),
          key = std::move(key)]() mutable
         {
@@ -7016,7 +7051,7 @@ void module::core::graphics::ui::c_ui::draw()
                             // INTERFACE
                             section_label("INTERFACE");
                             {
-                                const int rows = 8;
+                                const int rows = 9;
                                 const float top = y;
                                 card(rows * row_h + 8.0f * scale);
                                 float ry = top + 4.0f * scale;
@@ -7100,8 +7135,14 @@ void module::core::graphics::ui::c_ui::draw()
 
                                 bool logs_enabled = FeatureGates::Logs();
                                 if (toggle_row("##set_logs", "Diagnostic logs", "Write diagnostic logs to disk",
-                                               &logs_enabled, ry, true))
+                                               &logs_enabled, ry, false))
                                     FeatureGates::SetLogsEnabled(logs_enabled);
+                                ry += row_h;
+
+                                bool auto_update = FeatureGates::AutoUpdateEnabled();
+                                if (toggle_row("##set_autoupdate_iface", "Auto-update",
+                                               "Automatically download new builds on startup", &auto_update, ry, true))
+                                    FeatureGates::SetAutoUpdateEnabled(auto_update);
 
                                 y = top + rows * row_h + 8.0f * scale;
                             }
@@ -7877,6 +7918,29 @@ void module::core::graphics::ui::c_ui::draw()
 
                         if (settings_section == 5)
                         {
+                            // LAUNCH MODE
+                            section_label("LAUNCH MODE");
+                            {
+                                const std::string mode = read_launch_mode();
+                                const float top = y;
+                                card(64.0f * scale);
+                                sdl->AddText(ImVec2(x + card_pad, top + 12.0f * scale), kTextPrimary, "Launch mode");
+                                sdl->AddText(ImVec2(x + card_pad, top + 34.0f * scale), kTextSecondary,
+                                             mode == "injector"
+                                                 ? "Injector — launch stock Roblox and inject Module.dll"
+                                                 : "Emulator — launch Roblox through the Forma emulator");
+                                const float bw = 96.0f * scale;
+                                const float bh = 26.0f * scale;
+                                const float by = top + (64.0f * scale - bh) * 0.5f;
+                                SetCursorScreenPos(ImVec2(x + w - card_pad - bw * 2.0f - 8.0f * scale, by));
+                                if (browser_button("##launch_mode_emu", "Emulator", bw, bh, mode != "injector"))
+                                    write_launch_mode("emulator");
+                                SetCursorScreenPos(ImVec2(x + w - card_pad - bw, by));
+                                if (browser_button("##launch_mode_inj", "Injector", bw, bh, mode == "injector"))
+                                    write_launch_mode("injector");
+                                y = top + 64.0f * scale + 8.0f * scale;
+                            }
+
                             // EMULATOR
                             section_label("EMULATOR");
                             const forma::emu_api::Api* emu_api = EmuBridge::Api();

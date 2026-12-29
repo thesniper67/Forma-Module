@@ -6,6 +6,7 @@
 //   - OS input (F13 / mouse jiggle) -> needs the game focused
 // Header only - safe to include from any translation unit.
 
+#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/log.hpp"
 #include "core/globals.hpp"
 
@@ -151,7 +152,7 @@ inline void start()
                    []()
                    {
                        started.store(true);
-                       std::thread(
+                       EmuThreads::Spawn(
                            []()
                            {
                                for (;;)

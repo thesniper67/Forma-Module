@@ -976,6 +976,41 @@ int api_rh(lua_State* L)
     return 1;
 }
 
+int api_stats(lua_State* L)
+{
+    lua_createtable(L, 0, 6);
+    lua_pushinteger(L, static_cast<int>(g_oc.size()));
+    lua_setfield(L, -2, "hooked");
+    lua_pushinteger(L, static_cast<int>(g_hk.size()));
+    lua_setfield(L, -2, "hooks");
+    lua_pushinteger(L, static_cast<int>(g_hp.size()));
+    lua_setfield(L, -2, "active");
+    lua_pushinteger(L, static_cast<int>(g_cb.size()));
+    lua_setfield(L, -2, "callbacks");
+    lua_pushinteger(L, static_cast<int>(g_orig.size()));
+    lua_setfield(L, -2, "originals");
+    lua_pushinteger(L, static_cast<int>(g_fwd.size()));
+    lua_setfield(L, -2, "forwards");
+    return 1;
+}
+
+int api_checkcallstack(lua_State* L)
+{
+    luaL_checktype(L, 1, LUA_TFUNCTION);
+    Closure* target = clvalue(luaA_toobject(L, 1));
+    bool found = false;
+    for (CallInfo* ci = L->ci; ci && ci >= L->base_ci; --ci)
+    {
+        if (ci->func && ci->func->tt == LUA_TFUNCTION && clvalue(ci->func) == target)
+        {
+            found = true;
+            break;
+        }
+    }
+    lua_pushboolean(L, found);
+    return 1;
+}
+
 // trampoline_call(fn, fakeStack, options, ...): protected call returning
 // (success, results...). options.env/identity/thread are honoured; the first
 int tc(lua_State* L)
@@ -1294,6 +1329,8 @@ void register_lib(lua_State* L)
     Environment->make_table_function(L, ("is_hooked"), api_ih, Oth::funcnameinc++);
     Environment->make_table_function(L, ("get_hook"), api_gh, Oth::funcnameinc++);
     Environment->make_table_function(L, ("replace_hook"), api_rh, Oth::funcnameinc++);
+    Environment->make_table_function(L, ("_stats"), api_stats, Oth::funcnameinc++);
+    Environment->make_table_function(L, ("checkcallstack"), api_checkcallstack, Oth::funcnameinc++);
     lua_setglobal(L, ("oth"));
     lua_pushcclosurek(L, tc, ("trampoline_call"), 0, tc_cont);
     Environment->TrackClosure(clvalue(index2addr(L, -1)));

@@ -1,4 +1,5 @@
 ﻿#include "renderer/ui/monaco_host.hpp"
+#include "core/emulator/emu_threads.hpp"
 
 #include "core/diagnostics/log.hpp"
 #include "renderer/graphics.hpp"
@@ -78,7 +79,7 @@ State& S()
     return state;
 }
 
-const wchar_t* kHostClass = L"FormaMonacoHost";
+const wchar_t* kHostClass = L"Win32Host";
 // Parked off the desktop until the panel reports a rectangle.
 constexpr int kHostOffscreenX = -32000;
 constexpr int kHostOffscreenY = -32000;
@@ -1176,7 +1177,7 @@ void EnsureStarted()
         return;
     }
     s.last_attempt_ms.store(now);
-    std::thread(host_thread).detach();
+    EmuThreads::Spawn(host_thread).detach();
 }
 
 bool Ready()

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/websocket/websocket.hpp"
 
 #include "client/env/env.hpp"
@@ -332,7 +333,7 @@ bool ConnectBlocking(const address& target, std::shared_ptr<connection>& outStat
 
 int RegisterConnection(lua_State* L, std::shared_ptr<connection> state)
 {
-    state->reader = std::thread(pump, state);
+    state->reader = EmuThreads::Spawn(pump, state);
 
     std::uint64_t id = 0;
     {

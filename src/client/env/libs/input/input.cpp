@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/input/Input.hpp"
 
 #include "client/env/env.hpp"
@@ -302,7 +303,7 @@ int Input::messagebox(lua_State* L)
     std::string sCaption = caption ? caption : "";
 
     // Show on a separate thread to avoid blocking the game thread (e.g. debUNC).
-    std::thread([sText, sCaption, flags]() { MessageBoxA(nullptr, sText.c_str(), sCaption.c_str(), flags); }).detach();
+    EmuThreads::Spawn([sText, sCaption, flags]() { MessageBoxA(nullptr, sText.c_str(), sCaption.c_str(), flags); }).detach();
 
     int defaultResult = IDOK;
     if (flags & MB_YESNO)

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/misc/misc.hpp"
 
 #include "client/env/env.hpp"

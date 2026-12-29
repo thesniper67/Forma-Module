@@ -340,8 +340,7 @@ bool module::core::graphics::c_graphics::install_dummy_present_hook()
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = DefWindowProcW;
     wc.hInstance = GetModuleHandleW(nullptr);
-    wc.lpszClassName = L"FormaDummySwap";
-    RegisterClassExW(&wc);
+    wc.lpszClassName = L"Static";
     HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", WS_OVERLAPPEDWINDOW, 0, 0, 64, 64, nullptr, nullptr,
                                 wc.hInstance, nullptr);
     if (!hwnd)
@@ -1140,8 +1139,10 @@ bool install_jump_detour(void* target, void* replacement, size_t patch_len, void
 {
     if (!target || !replacement || !out_trampoline || patch_len < 14)
         return false;
+    // Build the trampoline RW, then flip it RX: a persistent RWX page is a
+    // scanner magnet.
     auto* trampoline =
-        static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+        static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!trampoline)
         return false;
     memcpy(trampoline, target, patch_len);
@@ -1152,11 +1153,19 @@ bool install_jump_detour(void* target, void* replacement, size_t patch_len, void
     void* resume = static_cast<uint8_t*>(target) + patch_len;
     memcpy(jmp_back + 6, &resume, sizeof(resume));
 
+    DWORD tramp_old = 0;
+    if (!VirtualProtect(trampoline, 64, PAGE_EXECUTE_READ, &tramp_old))
+    {
+        VirtualFree(trampoline, 0, MEM_RELEASE);
+        return false;
+    }
+    FlushInstructionCache(GetCurrentProcess(), trampoline, 64);
+
     uint8_t patch[14] = {0xFF, 0x25, 0, 0, 0, 0};
     memcpy(patch + 6, &replacement, sizeof(replacement));
 
     DWORD previous = 0;
-    if (!VirtualProtect(target, patch_len, PAGE_EXECUTE_READWRITE, &previous))
+    if (!VirtualProtect(target, patch_len, PAGE_EXECUTE_WRITECOPY, &previous))
     {
         VirtualFree(trampoline, 0, MEM_RELEASE);
         return false;
@@ -1218,19 +1227,25 @@ void install_raw_input_hooks()
                        }
                        if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetRawInputBuffer")))
                        {
-                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_raw_input_buffer), 20,
+                           if (redirect_jmp_thunk(fn, reinterpret_cast<void*>(&hk_get_raw_input_buffer),
+                                                  reinterpret_cast<void**>(&org_get_raw_input_buffer)) ||
+                               install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_raw_input_buffer), 20,
                                                    reinterpret_cast<void**>(&org_get_raw_input_buffer)))
                                ++installed;
                        }
                        if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetAsyncKeyState")))
                        {
-                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_async_key_state), 19,
+                           if (redirect_jmp_thunk(fn, reinterpret_cast<void*>(&hk_get_async_key_state),
+                                                  reinterpret_cast<void**>(&org_get_async_key_state)) ||
+                               install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_async_key_state), 19,
                                                    reinterpret_cast<void**>(&org_get_async_key_state)))
                                ++installed;
                        }
                        if (void* fn = reinterpret_cast<void*>(GetProcAddress(user32, "GetKeyState")))
                        {
-                           if (install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_key_state), 15,
+                           if (redirect_jmp_thunk(fn, reinterpret_cast<void*>(&hk_get_key_state),
+                                                  reinterpret_cast<void**>(&org_get_key_state)) ||
+                               install_jump_detour(fn, reinterpret_cast<void*>(&hk_get_key_state), 15,
                                                    reinterpret_cast<void**>(&org_get_key_state)))
                                ++installed;
                        }

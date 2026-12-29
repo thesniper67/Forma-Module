@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/scheduler/scheduler.hpp"
 
 #include "client/env/env.hpp"
@@ -621,7 +622,7 @@ static void StartHangWatchdogOnce()
     if (g_WatchdogStarted.exchange(true))
         return;
 
-    std::thread(
+    EmuThreads::Spawn(
         []()
         {
             bool reported = false;
@@ -1342,6 +1343,14 @@ void task_scheduler::TeleportHandler()
         LOGF("TaskScheduler", "Hybrid script job=%p", reinterpret_cast<void*>(GameWHSJ));
 
         const auto jobVFtable = *reinterpret_cast<uintptr_t**>(Shared::LastWaitingHybridScriptsJob);
+        if (jobVFtable == nullptr || !CheckMemory(reinterpret_cast<uintptr_t>(jobVFtable)))
+        {
+            Reset("hybrid job vtable unreadable");
+            Shared::LastDataModel = 0;
+            Shared::LastWaitingHybridScriptsJob = 0;
+            continue;
+        }
+
         if (Shared::HybridJobVtable == nullptr || Shared::OriginalHybridJobVtable != jobVFtable)
         {
             auto* newVFtable = new uintptr_t[kJobVtableSlots]{};
@@ -1385,6 +1394,15 @@ void task_scheduler::TeleportHandler()
                 break;
             }
 
+            if (Shared::HybridJobVtable &&
+                CheckMemory(Shared::LastWaitingHybridScriptsJob) &&
+                *reinterpret_cast<uintptr_t**>(Shared::LastWaitingHybridScriptsJob) != Shared::HybridJobVtable)
+            {
+                *reinterpret_cast<uintptr_t**>(Shared::LastWaitingHybridScriptsJob) =
+                    static_cast<uintptr_t*>(Shared::HybridJobVtable);
+                LOGF("TaskScheduler", "Re-installed job step callback (vtable restored by game)");
+            }
+
             Sleep(10);
         }
     }
@@ -1397,7 +1415,7 @@ void task_scheduler::RequestExecution(std::string Script)
 
     // Compile off the game thread so large scripts never stall a render/step frame.
     const uint64_t gen = Shared::StateGeneration.load(std::memory_order_acquire);
-    std::thread(
+    EmuThreads::Spawn(
         [src = std::move(Script), gen]() mutable
         {
             Execution::CompileInfo info;
@@ -1438,7 +1456,7 @@ void task_scheduler::RequestExecutionTracked(std::string Script, Execution::Resu
     }
 
     const uint64_t gen = Shared::StateGeneration.load(std::memory_order_acquire);
-    std::thread(
+    EmuThreads::Spawn(
         [src = std::move(Script), gen, callback = std::move(Callback)]() mutable
         {
             // A compiler allocation failure must not terminate the process:

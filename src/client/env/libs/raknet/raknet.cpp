@@ -483,9 +483,11 @@ void ProcessCallbacks(lua_State* L)
 // Track whether any send hook is registered
 static std::atomic<bool> hasSendHooks{false};
 static std::atomic<bool> hasReceiveHooks{false};
-static bool CheckMemory(uintptr_t address)
+static bool CheckMemory(uintptr_t address, size_t size = 1)
 {
-    if (address < 0x10000 || address > 0x7FFFFFFFFFFF)
+    if (address < 0x10000 || address > 0x7FFFFFFFFFFF || size == 0)
+        return false;
+    if (address + size < address || address + size > 0x800000000000ULL)
         return false;
     MEMORY_BASIC_INFORMATION mbi{};
     if (VirtualQuery(reinterpret_cast<LPCVOID>(address), &mbi, sizeof(mbi)) == 0)
@@ -494,19 +496,20 @@ static bool CheckMemory(uintptr_t address)
         return false;
     if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))
         return false;
-    return true;
+    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return address + size <= regionEnd;
 }
 static bool TryExtractBitStream(int64_t* bitStream, uint8_t*& outBytes, uint32_t& outSize, uint32_t& outBits)
 {
     outBytes = nullptr;
     outSize = 0;
     outBits = 0;
-    if (!bitStream || !CheckMemory(reinterpret_cast<uintptr_t>(bitStream)))
+    if (!bitStream || !CheckMemory(reinterpret_cast<uintptr_t>(bitStream), sizeof(int64_t)))
         return false;
     __try
     {
         uintptr_t realBitStream = bitStream[0];
-        if (!realBitStream || !CheckMemory(realBitStream + 0x34))
+        if (!realBitStream || !CheckMemory(realBitStream, 0x38))
             return false;
         outBytes = *reinterpret_cast<uint8_t**>(realBitStream + 0x10);
         outSize = *reinterpret_cast<uint32_t*>(realBitStream + 0x30);
@@ -527,7 +530,7 @@ static bool TryExtractReceivedPacket(void* packet, uint8_t*& outBytes, uint32_t&
 {
     outBytes = nullptr;
     outSize = 0;
-    if (!packet || !CheckMemory(reinterpret_cast<uintptr_t>(packet) + 0x30))
+    if (!packet || !CheckMemory(reinterpret_cast<uintptr_t>(packet), 0x30))
         return false;
     __try
     {
@@ -672,14 +675,14 @@ void* __fastcall rakpeerReceiveHook(int64_t* _this)
 }
 void InitializeHook(uintptr_t Peer)
 {
-    if (hooked || !Peer || !CheckMemory(Peer + 0x300))
+    if (hooked || !Peer || !CheckMemory(Peer, 0x308))
         return;
     const uintptr_t expectedVtable = ClientOffsets::RakNet::PeerVTable;
     uintptr_t RakPeer = *reinterpret_cast<uintptr_t*>(Peer + Offsets::Raknet::RakPeer);
     uintptr_t matchedOff = Offsets::Raknet::RakPeer;
     auto hasExpectedVtable = [&](uintptr_t candidate) -> bool
     {
-        if (!candidate || !CheckMemory(candidate))
+        if (!candidate || (candidate & 7) || !CheckMemory(candidate, sizeof(uintptr_t)))
             return false;
         uintptr_t vt = *reinterpret_cast<uintptr_t*>(candidate);
         return vt == expectedVtable;
@@ -697,15 +700,15 @@ void InitializeHook(uintptr_t Peer)
             }
         }
     }
-    if (!RakPeer || !CheckMemory(RakPeer))
+    if (!RakPeer || (RakPeer & 7) || !CheckMemory(RakPeer, sizeof(uintptr_t)))
         return;
     void** original_vftable = *reinterpret_cast<void***>(RakPeer);
-    if (!original_vftable || !CheckMemory(reinterpret_cast<uintptr_t>(original_vftable)))
+    if (!original_vftable || !CheckMemory(reinterpret_cast<uintptr_t>(original_vftable), sizeof(void*)))
         return;
     if (reinterpret_cast<uintptr_t>(original_vftable) != expectedVtable)
         return;
     const size_t slotCount = ClientOffsets::RakNet::VTableSlotCount;
-    if (!CheckMemory(reinterpret_cast<uintptr_t>(original_vftable + slotCount - 1)))
+    if (!CheckMemory(reinterpret_cast<uintptr_t>(original_vftable), sizeof(void*) * slotCount))
         return;
     void** new_vftable = new void*[slotCount];
     memcpy(new_vftable, original_vftable, sizeof(void*) * slotCount);
@@ -737,10 +740,10 @@ static bool SafeCopyRbxPayload(uint64_t a2, uint64_t a3, uint8_t* outBuf, uint32
     {
         uint8_t* d = nullptr;
         uint32_t s = 0;
-        if (a3 > 0x10000 && CheckMemory((uintptr_t)a3 + 0x10))
+        if (a3 > 0x10000 && CheckMemory((uintptr_t)a3, sizeof(uintptr_t)))
         {
             uintptr_t payload = *reinterpret_cast<uintptr_t*>(a3);
-            if (payload > 0x10000 && CheckMemory(payload + 0x38))
+            if (payload > 0x10000 && CheckMemory(payload, 0x40))
             {
                 uint8_t* pd = *reinterpret_cast<uint8_t**>(payload + ClientOffsets::RbxTransport::RawPayloadDataOff);
                 uint32_t ps = *reinterpret_cast<uint32_t*>(payload + ClientOffsets::RbxTransport::PayloadLenOff);
@@ -883,15 +886,17 @@ static void HandleRbxIncomingPacket(const uint8_t* data, uint32_t size)
 static uintptr_t __fastcall rbxConnRecvHook(uintptr_t _this, uintptr_t outVec)
 {
     uintptr_t ret = original_rbx_recv ? original_rbx_recv(_this, outVec) : 0;
-    if (!outVec || !CheckMemory(outVec + 0x10))
+    if (!outVec || !CheckMemory(outVec, 0x18))
         return ret;
     uintptr_t begin = *reinterpret_cast<uintptr_t*>(outVec + 0x00);
     uintptr_t end = *reinterpret_cast<uintptr_t*>(outVec + 0x08);
-    if (end <= begin || !CheckMemory(begin) || !CheckMemory(end - 1))
+    if (end <= begin || !CheckMemory(begin, end - begin) || !CheckMemory(end - 1))
         return ret;
     constexpr uintptr_t kElemStride = 0x58;
     for (uintptr_t elem = begin; elem + kElemStride <= end; elem += kElemStride)
     {
+        if (!CheckMemory(elem, kElemStride))
+            break;
         uint8_t isInline = *reinterpret_cast<uint8_t*>(elem + 0x38);
         uintptr_t offset = *reinterpret_cast<uintptr_t*>(elem + 0x40);
         const uint8_t* data = nullptr;
@@ -926,13 +931,13 @@ static uintptr_t __fastcall rbxConnRecvHook(uintptr_t _this, uintptr_t outVec)
 }
 void HookRbxTransportConn(uintptr_t conn)
 {
-    if (rbxConnHooked || !conn || !CheckMemory(conn))
+    if (rbxConnHooked || !conn || (conn & 7) || !CheckMemory(conn, sizeof(void*)))
         return;
     void** origVT = *reinterpret_cast<void***>(conn);
-    if (!origVT || !CheckMemory(reinterpret_cast<uintptr_t>(origVT)))
+    if (!origVT || !CheckMemory(reinterpret_cast<uintptr_t>(origVT), sizeof(void*)))
         return;
     const size_t slotCount = ClientOffsets::RbxTransport::VTableSlotCount;
-    if (!CheckMemory(reinterpret_cast<uintptr_t>(origVT + slotCount - 1)))
+    if (!CheckMemory(reinterpret_cast<uintptr_t>(origVT), sizeof(void*) * slotCount))
         return;
     void** newVT = new void*[slotCount];
     memcpy(newVT, origVT, sizeof(void*) * slotCount);
@@ -961,12 +966,12 @@ void DiagScan(lua_State* L, uintptr_t recvJob)
     const uintptr_t rakConnVT = ClientOffsets::RbxTransport::RakNetConn::VTable;
     auto scanObj = [&](uintptr_t obj, uintptr_t maxOff)
     {
-        if (!obj || !CheckMemory(obj + maxOff))
+        if (!obj || (obj & 7) || !CheckMemory(obj, maxOff + sizeof(uintptr_t)))
             return;
         for (uintptr_t o1 = 0; o1 <= maxOff; o1 += 8)
         {
             uintptr_t p1 = *reinterpret_cast<uintptr_t*>(obj + o1);
-            if (!p1 || !CheckMemory(p1))
+            if (!p1 || (p1 & 7) || !CheckMemory(p1, sizeof(uintptr_t)))
                 continue;
             uintptr_t vt1 = *reinterpret_cast<uintptr_t*>(p1);
             if (vt1 == connVT || vt1 == rakConnVT)
@@ -1144,7 +1149,7 @@ int raknet_remove_receive_hook(lua_State* L)
 static bool SafeReadPtr(uintptr_t address, uintptr_t& out)
 {
     out = 0;
-    if (!CheckMemory(address))
+    if (!CheckMemory(address, sizeof(uintptr_t)))
         return false;
     __try
     {
@@ -1214,7 +1219,7 @@ int raknet_scaninstance(lua_State* L)
         }
     }
     LOGF("Raknet", "scan instance=0x%llX targets=%zu", (unsigned long long)addr, targets.size());
-    if (!addr || !CheckMemory(addr) || targets.empty())
+    if (!addr || !CheckMemory(addr, sizeof(uintptr_t)) || targets.empty())
     {
         lua_pushboolean(L, false);
         return 1;
@@ -1911,7 +1916,7 @@ void ResetHook(bool restoreEngineVtables)
     // the owner is still alive. Restore only when `restoreEngineVtables` is
     // requested, or when the same object still has this module's shadow vtable;
     // in the latter case leaving it installed would call cleared hook targets.
-    if (RakPeer_instance && original_vftable_saved && CheckMemory(RakPeer_instance) &&
+    if (RakPeer_instance && original_vftable_saved && CheckMemory(RakPeer_instance, sizeof(void*)) &&
         (restoreEngineVtables || VtablePointsTo(RakPeer_instance, current_vftable)))
     {
         *reinterpret_cast<void***>(RakPeer_instance) = original_vftable_saved;
@@ -1926,7 +1931,7 @@ void ResetHook(bool restoreEngineVtables)
     RakPeer_instance = 0;
     original_raknet_send = nullptr;
     original_raknet_receive = nullptr;
-    if (RbxConn_instance && rbxconn_orig_vftable && CheckMemory(RbxConn_instance) &&
+    if (RbxConn_instance && rbxconn_orig_vftable && CheckMemory(RbxConn_instance, sizeof(void*)) &&
         (restoreEngineVtables || VtablePointsTo(RbxConn_instance, rbxconn_new_vftable)))
     {
         *reinterpret_cast<void***>(RbxConn_instance) = rbxconn_orig_vftable;

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/communication/communication.hpp"
 
 #include "core/diagnostics/health.hpp"
@@ -258,7 +259,7 @@ void TcpServer()
         const std::string token = g_token;
         try
         {
-            std::thread(HandleClientConnection, client, token).detach();
+            EmuThreads::Spawn(HandleClientConnection, client, token).detach();
         }
         catch (...)
         {
@@ -271,5 +272,5 @@ void TcpServer()
 
 void Communication::Initialize()
 {
-    std::thread(TcpServer).detach();
+    EmuThreads::Spawn(TcpServer).detach();
 }

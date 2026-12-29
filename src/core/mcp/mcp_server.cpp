@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/mcp/mcp_server.hpp"
 
 #include <Windows.h>
@@ -1074,7 +1075,7 @@ void StartServer()
         std::lock_guard<std::mutex> lock(g_stateMutex);
         raw = g_server.get();
     }
-    g_listenThread = std::thread(
+    g_listenThread = EmuThreads::Spawn(
         [raw]()
         {
             raw->listen_after_bind();
@@ -1149,7 +1150,7 @@ void Initialize()
     static std::atomic<bool> started{false};
     if (started.exchange(true))
         return;
-    std::thread(WatcherLoop).detach();
+    EmuThreads::Spawn(WatcherLoop).detach();
 }
 
 bool IsRunning()

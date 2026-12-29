@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/trust/signature.hpp"
 
 #include "core/diagnostics/health.hpp"
@@ -258,7 +259,7 @@ void StartBackgroundVerify()
     if (!PublicKeyConfigured())
         return;
 
-    std::thread(
+    EmuThreads::Spawn(
         []()
         {
             try

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/health.hpp"
 
 #include "core/diagnostics/log.hpp"
@@ -150,7 +151,7 @@ void Initialize()
         manager.snapshot.phase = "startup";
     }
 
-    std::thread(WatchdogLoop).detach();
+    EmuThreads::Spawn(WatchdogLoop).detach();
 }
 
 void SetState(State state, const std::string& detail)

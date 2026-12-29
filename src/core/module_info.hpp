@@ -3,7 +3,7 @@
 #include "core/roblox/security/xorstr.hpp"
 
 #ifndef FORMA_VERSION
-#define FORMA_VERSION "1.6.5"
+#define FORMA_VERSION "1.6.7"
 #endif
 
 namespace ModuleInfo

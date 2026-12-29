@@ -1,4 +1,5 @@
 #pragma once
+#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/log.hpp"
 #include "core/globals.hpp"
 #include "core/scheduler/scheduler.hpp"
@@ -17,7 +18,7 @@ inline void Initialize()
     if (running.exchange(true))
         return;
 
-    std::thread(
+    EmuThreads::Spawn(
         []()
         {
 #ifdef _DEBUG

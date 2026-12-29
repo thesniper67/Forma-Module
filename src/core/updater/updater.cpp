@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/updater/updater.hpp"
 
 #include "core/diagnostics/log.hpp"
@@ -469,7 +470,7 @@ void StartBackgroundCheck()
         return;
     }
 
-    std::thread(
+    EmuThreads::Spawn(
         []()
         {
             try
@@ -513,7 +514,7 @@ void TriggerUpdate(bool applyIfFound)
     if (g_Updating.load())
         return;
 
-    std::thread(
+    EmuThreads::Spawn(
         [applyIfFound]()
         {
             try

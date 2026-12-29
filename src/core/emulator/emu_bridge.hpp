@@ -18,4 +18,8 @@ const forma::emu_api::Api* Api();
 // Null when the emulator only provided the v1 table.
 const forma::emu_api::ApiV2* ApiV2();
 
+// Registers the calling thread with the emulator so thread enumeration,
+// OpenThread and context queries skip it. No-op without the emulator.
+void HideCurrentThread();
+
 } // namespace EmuBridge

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/emu/emu.hpp"
 #include "core/autoexec/autoexec.hpp"
 #include "core/bridge/bridge.hpp"
@@ -41,6 +42,7 @@ enum class LuauPatchResult : int
 
 std::atomic<HMODULE> g_module{nullptr};
 std::atomic<bool> g_mainStarted{false};
+std::atomic<DWORD> g_mainTid{0};
 std::atomic<LuauPatchResult> g_luauPatchResult{LuauPatchResult::ModuleMissing};
 } // namespace
 
@@ -209,12 +211,19 @@ extern "C" __declspec(dllexport) void forma_emu_attach(const forma::emu_api::Api
     if (!module)
         return;
     if (!g_mainStarted.exchange(true, std::memory_order_acq_rel))
-        std::thread(MainThread, module).detach();
+    {
+        std::thread thread = EmuThreads::Spawn(MainThread, module);
+        g_mainTid.store(GetThreadId(thread.native_handle()), std::memory_order_release);
+        thread.detach();
+    }
 }
 
 extern "C" __declspec(dllexport) void forma_emu_attach_v2(const forma::emu_api::ApiV2* api)
 {
     EmuBridge::AttachV2(api);
+    const DWORD tid = g_mainTid.load(std::memory_order_acquire);
+    if (tid && api && api->hide_thread)
+        api->hide_thread(tid);
 }
 
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)

@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "client/env/yielding/yielding.hpp"
 
 #include "core/diagnostics/log.hpp"
@@ -54,8 +55,12 @@ int Yielding::YieldExecution(lua_State* L, const std::function<Yielded()>& Yield
     lua_pushthread(L);
     int YieldedThreadRef = lua_ref(L, -1);
     lua_pop(L, 1);
+    LOGF("Yielding", "yield L=%p ref=%d status=%d ci=%p base_ci=%p stack=%p top=%p base=%p", reinterpret_cast<void*>(L),
+         YieldedThreadRef, static_cast<int>(L->status), reinterpret_cast<void*>(L->ci),
+         reinterpret_cast<void*>(L->base_ci), reinterpret_cast<void*>(L->stack), reinterpret_cast<void*>(L->top),
+         reinterpret_cast<void*>(L->base));
 
-    std::thread(
+    EmuThreads::Spawn(
         [=]
         {
             Yielded ResumeFunction = YieldingClosure();
@@ -82,6 +87,12 @@ int Yielding::YieldExecution(lua_State* L, const std::function<Yielded()>& Yield
                         // throwing resume is converted into a normal Lua error value so the
                         // thread still unwinds and its caller sees a failure instead of a hang.
                         int Results = 0;
+                        LOGF("Yielding",
+                             "resume L=%p ref=%d status=%d ci=%p base_ci=%p stack=%p top=%p base=%p nCcalls=%u",
+                             reinterpret_cast<void*>(L), YieldedThreadRef, static_cast<int>(L->status),
+                             reinterpret_cast<void*>(L->ci), reinterpret_cast<void*>(L->base_ci),
+                             reinterpret_cast<void*>(L->stack), reinterpret_cast<void*>(L->top),
+                             reinterpret_cast<void*>(L->base), static_cast<unsigned>(L->nCcalls));
                         __try
                         {
                             Results = ResumeFunction(L);
@@ -95,6 +106,8 @@ int Yielding::YieldExecution(lua_State* L, const std::function<Yielded()>& Yield
 
                         Roblox::ScriptContextResume(ScriptContext + Offsets::ExtraSpace::ScriptContextToResume,
                                                     &YieldState, &YieldingLuaThread, Results, false, nullptr);
+                        LOGF("Yielding", "resumed L=%p ref=%d status=%d ci=%p", reinterpret_cast<void*>(L),
+                             YieldedThreadRef, static_cast<int>(L->status), reinterpret_cast<void*>(L->ci));
 
                         lua_unref(L, YieldedThreadRef);
                     });

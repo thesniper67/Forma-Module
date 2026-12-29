@@ -1,3 +1,4 @@
+#include "core/emulator/emu_threads.hpp"
 #include "core/bridge/bridge.hpp"
 
 #include "client/env/hooks/hooks.hpp"
@@ -764,7 +765,7 @@ json Dispatch(const std::string& method, const json& params, bool& ok, std::stri
         {
             // Matches the internal UI's Unload button (exit(0)). Delay briefly
             // so the bridge HTTP response reaches the UI before the process exits.
-            std::thread(
+            EmuThreads::Spawn(
                 []
                 {
                     std::this_thread::sleep_for(std::chrono::milliseconds(350));
@@ -947,7 +948,7 @@ json Dispatch(const std::string& method, const json& params, bool& ok, std::stri
             }
             if (!consoleWorker.exchange(true, std::memory_order_acq_rel))
             {
-                std::thread(
+                EmuThreads::Spawn(
                     []()
                     {
                         for (;;)
@@ -1274,7 +1275,7 @@ void Initialize()
     static std::atomic<bool> started{false};
     if (started.exchange(true))
         return;
-    std::thread(ServerThread).detach();
+    EmuThreads::Spawn(ServerThread).detach();
 }
 
 bool IsRunning()

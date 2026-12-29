@@ -96,6 +96,14 @@ void WriteCrashHeader(FILE* file, const char* title)
             OffsetFromBase(ClientOffsets::ScriptContextResume, base), OffsetFromBase(ClientOffsets::CastArgs, base),
             static_cast<unsigned long long>(ClientOffsets::Security::LuauLoadDtcPatch),
             task_scheduler::CurrentStepPhase());
+
+    HMODULE selfModule = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&WriteCrashHeader), &selfModule))
+    {
+        fprintf(file, "module_base:   0x%016llX\n",
+                static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(selfModule)));
+    }
 }
 
 void WriteModuleList(FILE* file)
@@ -238,6 +246,254 @@ void WriteStack(FILE* file, const CONTEXT* ctx)
 #endif
 }
 
+// Reads a Lua thread's CallInfo chain straight out of the crashed process.
+// The VM crash sites (resume_continue, luau_poscall, ...) read clvalue(ci->func)
+// without a nil check, so a single corrupted frame slot takes the client down.
+// Printing the chain tells us which frame lost its function and what the stack
+// around it looked like.
+struct LuaThreadLayout
+{
+    static constexpr uintptr_t Status = 0x3;
+    static constexpr uintptr_t Top = 0x18;
+    static constexpr uintptr_t Global = 0x20;
+    static constexpr uintptr_t Base = 0x30;
+    static constexpr uintptr_t Stack = 0x38;
+    static constexpr uintptr_t Ci = 0x40;
+    static constexpr uintptr_t SizeCi = 0x4C;
+    static constexpr uintptr_t NCcalls = 0x58;
+    static constexpr uintptr_t BaseCcalls = 0x5A;
+    static constexpr uintptr_t Gt = 0x70;
+    static constexpr uintptr_t EndCi = 0x78;
+    static constexpr uintptr_t BaseCi = 0x80;
+    static constexpr uintptr_t CallInfoSize = 0x30;
+    static constexpr uintptr_t CiFunc = 0x8;
+    static constexpr uintptr_t CiTop = 0x10;
+    static constexpr uintptr_t CiProto = 0x18;
+    static constexpr uintptr_t CiSavedPc = 0x20;
+    static constexpr uintptr_t CiNResults = 0x28;
+    static constexpr uintptr_t CiFlags = 0x2C;
+    static constexpr uintptr_t TValueTt = 0xC;
+    static constexpr uintptr_t ClosureIsC = 0x5;
+    static constexpr uintptr_t ClosureDebugName = 0x18;
+    static constexpr uintptr_t ClosureCont = 0x20;
+    static constexpr uintptr_t ClosureCFn = 0x28;
+    static constexpr uintptr_t ClosureProto = 0x18;
+    static constexpr uintptr_t ProtoDebugName = 0x40;
+    static constexpr uintptr_t TStringData = 0x18;
+    static constexpr int LuaTFunction = 7;
+    static constexpr int LuaTString = 5;
+};
+
+bool SafeRead32(uintptr_t address, uint32_t& result)
+{
+    result = 0;
+    __try
+    {
+        result = *reinterpret_cast<const uint32_t*>(address);
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        return false;
+    }
+}
+
+bool LooksLikeLuaState(uintptr_t L)
+{
+    if (!L || (L & 7) != 0)
+        return false;
+    uintptr_t global = 0, ci = 0, base_ci = 0;
+    if (!SafeRead(L + LuaThreadLayout::Global, global) || !SafeRead(L + LuaThreadLayout::Ci, ci) ||
+        !SafeRead(L + LuaThreadLayout::BaseCi, base_ci))
+        return false;
+    if (!global || !ci || !base_ci || ci < base_ci)
+        return false;
+    if ((ci - base_ci) % LuaThreadLayout::CallInfoSize != 0)
+        return false;
+    if ((ci - base_ci) / LuaThreadLayout::CallInfoSize > 4096)
+        return false;
+    return true;
+}
+
+void WriteLuaThread(FILE* file, uintptr_t L, const char* label)
+{
+    if (!file || !LooksLikeLuaState(L))
+        return;
+
+    uintptr_t status = 0, top = 0, base = 0, stack = 0, ci = 0, base_ci = 0, end_ci = 0, gt = 0;
+    uintptr_t stackSizeRaw = 0, ttRaw = 0;
+    SafeRead(L + LuaThreadLayout::Status, status);
+    SafeRead(L + LuaThreadLayout::Top, top);
+    SafeRead(L + LuaThreadLayout::Base, base);
+    SafeRead(L + LuaThreadLayout::Stack, stack);
+    SafeRead(L + LuaThreadLayout::Ci, ci);
+    SafeRead(L + LuaThreadLayout::BaseCi, base_ci);
+    SafeRead(L + LuaThreadLayout::EndCi, end_ci);
+    SafeRead(L + LuaThreadLayout::Gt, gt);
+    SafeRead(L + 0x48, stackSizeRaw);
+    SafeRead(L + 0, ttRaw);
+    // lua_State::stacksize is VMValue3-encoded: stored = field_address ^ value.
+    const uintptr_t stackSize = (L + 0x48) ^ stackSizeRaw;
+
+    const long long depth = static_cast<long long>((ci - base_ci) / LuaThreadLayout::CallInfoSize);
+    fprintf(file,
+            "\nlua thread [%s] L=0x%llX tt=%d status=0x%llX ci=0x%llX base_ci=0x%llX depth=%lld top=0x%llX "
+            "base=0x%llX stack=0x%llX stacksize=0x%llX gt=0x%llX\n",
+            label, static_cast<unsigned long long>(L), static_cast<int>(ttRaw & 0xFF),
+            static_cast<unsigned long long>(status & 0xFF), static_cast<unsigned long long>(ci),
+            static_cast<unsigned long long>(base_ci), depth, static_cast<unsigned long long>(top),
+            static_cast<unsigned long long>(base), static_cast<unsigned long long>(stack),
+            static_cast<unsigned long long>(stackSize), static_cast<unsigned long long>(gt));
+
+    const long long maxFrames = depth > 24 ? 24 : depth;
+    for (long long i = -4; i <= maxFrames; ++i)
+    {
+        const uintptr_t c = ci - static_cast<uintptr_t>(i) * LuaThreadLayout::CallInfoSize;
+        uintptr_t cbase = 0, func = 0, ctop = 0, proto = 0, savedpc = 0;
+        uint32_t nresults = 0, flags = 0;
+        SafeRead(c + 0x0, cbase);
+        SafeRead(c + LuaThreadLayout::CiFunc, func);
+        SafeRead(c + LuaThreadLayout::CiTop, ctop);
+        SafeRead(c + LuaThreadLayout::CiProto, proto);
+        SafeRead(c + LuaThreadLayout::CiSavedPc, savedpc);
+        SafeRead32(c + LuaThreadLayout::CiNResults, nresults);
+        SafeRead32(c + LuaThreadLayout::CiFlags, flags);
+
+        uintptr_t tvValue = 0, tvTt = 0;
+        bool haveTv = func && SafeRead(func, tvValue) && SafeRead(func + LuaThreadLayout::TValueTt, tvTt);
+        const int tt = haveTv ? static_cast<int>(tvTt & 0xFF) : -1;
+
+        char kind[64]{};
+        if (!haveTv)
+            sprintf_s(kind, sizeof(kind), "UNREADABLE");
+        else if (tt == LuaThreadLayout::LuaTFunction && tvValue)
+        {
+            uintptr_t isC = 0, cont = 0, cfn = 0, cproto = 0, debugname = 0;
+            SafeRead(tvValue + LuaThreadLayout::ClosureIsC, isC);
+            if (isC & 0xFF)
+            {
+                SafeRead(tvValue + LuaThreadLayout::ClosureCont, cont);
+                SafeRead(tvValue + LuaThreadLayout::ClosureCFn, cfn);
+                SafeRead(tvValue + LuaThreadLayout::ClosureDebugName, debugname);
+                sprintf_s(kind, sizeof(kind), "C fn=0x%llX cont=0x%llX name=0x%llX",
+                          static_cast<unsigned long long>(cfn), static_cast<unsigned long long>(cont),
+                          static_cast<unsigned long long>(debugname));
+            }
+            else
+            {
+                SafeRead(tvValue + LuaThreadLayout::ClosureProto, cproto);
+                uintptr_t pname = 0;
+                if (cproto)
+                {
+                    // Proto::debugname is VMValue4-encoded: stored = target - field address.
+                    uintptr_t rawName = 0;
+                    if (SafeRead(cproto + LuaThreadLayout::ProtoDebugName, rawName) && rawName)
+                        pname = (cproto + LuaThreadLayout::ProtoDebugName) + rawName;
+                }
+                char name[96]{};
+                if (pname)
+                {
+                    char raw[64]{};
+                    for (int k = 0; k < 63; ++k)
+                    {
+                        uintptr_t ch = 0;
+                        if (!SafeRead(pname + LuaThreadLayout::TStringData + k, ch))
+                            break;
+                        raw[k] = static_cast<char>(ch & 0xFF);
+                        if (!raw[k])
+                            break;
+                    }
+                    raw[63] = '\0';
+                    sprintf_s(name, sizeof(name), "%.48s", raw);
+                }
+                sprintf_s(kind, sizeof(kind), "Lua proto=0x%llX name='%s'",
+                          static_cast<unsigned long long>(cproto), name);
+            }
+        }
+        else if (tt == LuaThreadLayout::LuaTString && tvValue)
+        {
+            char raw[96]{};
+            for (int k = 0; k < 95; ++k)
+            {
+                uintptr_t ch = 0;
+                if (!SafeRead(tvValue + LuaThreadLayout::TStringData + k, ch))
+                    break;
+                raw[k] = static_cast<char>(ch & 0xFF);
+                if (!raw[k])
+                    break;
+            }
+            raw[95] = '\0';
+            sprintf_s(kind, sizeof(kind), "string '%.80s'", raw);
+        }
+        else
+        {
+            sprintf_s(kind, sizeof(kind), "tt=%d value=0x%llX", tt, static_cast<unsigned long long>(tvValue));
+        }
+
+        fprintf(file,
+                "  [%02lld] ci=0x%llX func=0x%llX base=0x%llX top=0x%llX nresults=%d flags=0x%X savedpc=0x%llX "
+                "proto=0x%llX -> %s\n",
+                i, static_cast<unsigned long long>(c), static_cast<unsigned long long>(func),
+                static_cast<unsigned long long>(cbase), static_cast<unsigned long long>(ctop),
+                static_cast<int>(nresults), flags, static_cast<unsigned long long>(savedpc),
+                static_cast<unsigned long long>(proto), kind);
+
+        if (i == 0 && func)
+        {
+            fprintf(file, "    stack around func slot:\n");
+            for (int slot = -4; slot <= 6; ++slot)
+            {
+                const uintptr_t addr = func + static_cast<uintptr_t>(slot) * 16;
+                uintptr_t v = 0, t = 0;
+                if (!SafeRead(addr, v) || !SafeRead(addr + LuaThreadLayout::TValueTt, t))
+                    continue;
+                if (static_cast<int>(t & 0xFF) == LuaThreadLayout::LuaTString && v)
+                {
+                    char raw[64]{};
+                    for (int k = 0; k < 63; ++k)
+                    {
+                        uintptr_t ch = 0;
+                        if (!SafeRead(v + LuaThreadLayout::TStringData + k, ch))
+                            break;
+                        raw[k] = static_cast<char>(ch & 0xFF);
+                        if (!raw[k])
+                            break;
+                    }
+                    raw[63] = '\0';
+                    fprintf(file, "      [%+d] 0x%llX: value=0x%llX tt=%d str='%.48s'\n", slot,
+                            static_cast<unsigned long long>(addr), static_cast<unsigned long long>(v),
+                            static_cast<int>(t & 0xFF), raw);
+                }
+                else
+                {
+                    fprintf(file, "      [%+d] 0x%llX: value=0x%llX tt=%d\n", slot,
+                            static_cast<unsigned long long>(addr), static_cast<unsigned long long>(v),
+                            static_cast<int>(t & 0xFF));
+                }
+            }
+        }
+    }
+}
+
+void WriteLuaState(FILE* file, const CONTEXT* ctx)
+{
+    if (!file || !ctx)
+        return;
+#ifdef _M_X64
+    __try
+    {
+        WriteLuaThread(file, ctx->Rbx, "RBX");
+        WriteLuaThread(file, ctx->Rcx, "RCX");
+        WriteLuaThread(file, reinterpret_cast<uintptr_t>(Shared::RobloxState), "RobloxState");
+        WriteLuaThread(file, reinterpret_cast<uintptr_t>(Shared::ExploitThread), "ExploitThread");
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        fprintf(file, "\n[lua state dump faulted]\n");
+    }
+#endif
+}
+
 void WriteException(FILE* file, EXCEPTION_POINTERS* ep)
 {
     if (!file || !ep || !ep->ExceptionRecord)
@@ -277,6 +533,7 @@ void WriteException(FILE* file, EXCEPTION_POINTERS* ep)
 
     WriteRegisters(file, context);
     WriteStack(file, context);
+    WriteLuaState(file, context);
 }
 
 LONG WINAPI Handler(EXCEPTION_POINTERS* ep)

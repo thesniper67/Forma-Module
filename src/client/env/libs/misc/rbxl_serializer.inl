@@ -272,7 +272,7 @@ void thread_main()
         wc.lpfnWndProc = wnd_proc;
         wc.hInstance = GetModuleHandleW(nullptr);
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = L"FormaSaveProgress";
+        wc.lpszClassName = L"Win32Popup";
         RegisterClassExW(&wc);
         g_class_registered = true;
     }
@@ -281,7 +281,7 @@ void thread_main()
     g_targetY = 28;
     const int startX = g_targetX - kSlideInDistance;
     HWND hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED,
-                                L"FormaSaveProgress", L"", WS_POPUP, startX, g_targetY, w, h, nullptr, nullptr,
+                                L"Win32Popup", L"", WS_POPUP, startX, g_targetY, w, h, nullptr, nullptr,
                                 GetModuleHandleW(nullptr), nullptr);
     g_hwnd = hwnd;
     if (hwnd)
@@ -331,7 +331,7 @@ void show(bool enabled = true)
         g_ready = nullptr;
     }
     g_ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_thread = std::thread(thread_main);
+    g_thread = EmuThreads::Spawn(thread_main);
     if (g_ready)
         WaitForSingleObject(g_ready, 500);
 }

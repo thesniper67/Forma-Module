@@ -2,6 +2,8 @@
 
 #include "core/diagnostics/log.hpp"
 
+#include <windows.h>
+
 #include <atomic>
 
 namespace EmuBridge
@@ -53,6 +55,13 @@ const forma::emu_api::Api* Api()
 const forma::emu_api::ApiV2* ApiV2()
 {
     return g_api_v2.load(std::memory_order_acquire);
+}
+
+void HideCurrentThread()
+{
+    auto* api = g_api_v2.load(std::memory_order_acquire);
+    if (api && api->hide_thread)
+        api->hide_thread(GetCurrentThreadId());
 }
 
 } // namespace EmuBridge
