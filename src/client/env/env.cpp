@@ -319,7 +319,7 @@ uintptr_t FindClientFlagStorage(const char* Name, ClientFlagKind& Kind)
 // critical ones are read from their storage bytes instead.
 namespace LuauClientFlags
 {
-// 0.751.0.7511605 (version-52ce6b53b208434f) Luau fast-flag storage bytes.
+// 0.751.0.7511608 (version-dad5a61e875c45b3) Luau fast-flag storage bytes.
 // Each flag value sits at the start of its record with the name pointer at
 // +0x8. SaltedInterningTable is enabled in the client; the module's string
 // code must use the same salted string-table path or name lookups against
@@ -327,13 +327,13 @@ namespace LuauClientFlags
 // IsYieldableSimplify / LoadExplicitGcDisable are not exposed by the 0.751
 // dumps; keep them at their compile defaults instead of reading stale 0.750
 // addresses.
-static uintptr_t SaltedInterningTable = REBASE(0x872A9C0);
-static uintptr_t BufferCage = REBASE(0x8729B30);
+static uintptr_t SaltedInterningTable = REBASE(0x872CA20);
+static uintptr_t BufferCage = REBASE(0x872BBB0);
 static uintptr_t IsYieldableSimplify = 0;
 static uintptr_t LoadExplicitGcDisable = 0;
-static uintptr_t GcTraceUdata = REBASE(0x8729B90);
-static uintptr_t RuntimeFeedback = REBASE(0x8729B70);
-static uintptr_t GcHeapShrinkFix = REBASE(0x8729B50);
+static uintptr_t GcTraceUdata = REBASE(0x872BC10);
+static uintptr_t RuntimeFeedback = REBASE(0x872BBF0);
+static uintptr_t GcHeapShrinkFix = REBASE(0x872BBD0);
 } // namespace LuauClientFlags
 
 static bool ReadLuauClientFlag(uintptr_t Address)

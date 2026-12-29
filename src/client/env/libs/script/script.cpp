@@ -2036,9 +2036,9 @@ int getscriptclosure(lua_State* L)
     }
 
     // LuaVMLoad expects the 8-byte plain marker followed by the raw decoded
-    // Luau bytecode. The compare target lives in .rdata at 0x6BC23F0
-    // (referenced by LuaVMLoad at 0x200D877).
-    const uint64_t magic = *reinterpret_cast<const uint64_t*>(REBASE(0x6BC23F0));
+    // Luau bytecode. The compare target lives in .rdata at 0x6BC43F0
+    // (referenced by LuaVMLoad at 0x200D8D7).
+    const uint64_t magic = *reinterpret_cast<const uint64_t*>(REBASE(0x6BC43F0));
     std::string payload;
     payload.resize(sizeof(magic) + decoded.size());
     std::memcpy(payload.data(), &magic, sizeof(magic));
