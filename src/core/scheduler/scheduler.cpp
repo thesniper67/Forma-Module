@@ -1,4 +1,3 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/scheduler/scheduler.hpp"
 
 #include "client/env/env.hpp"
@@ -19,6 +18,7 @@
 #include "core/autoexec/autoexec.hpp"
 #include "core/diagnostics/health.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/execution/execution.hpp"
 #include "core/features/feature_gates.hpp"
 #include "core/globals.hpp"
@@ -1394,8 +1394,7 @@ void task_scheduler::TeleportHandler()
                 break;
             }
 
-            if (Shared::HybridJobVtable &&
-                CheckMemory(Shared::LastWaitingHybridScriptsJob) &&
+            if (Shared::HybridJobVtable && CheckMemory(Shared::LastWaitingHybridScriptsJob) &&
                 *reinterpret_cast<uintptr_t**>(Shared::LastWaitingHybridScriptsJob) != Shared::HybridJobVtable)
             {
                 *reinterpret_cast<uintptr_t**>(Shared::LastWaitingHybridScriptsJob) =

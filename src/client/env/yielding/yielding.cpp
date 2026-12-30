@@ -1,7 +1,7 @@
-#include "core/emulator/emu_threads.hpp"
 #include "client/env/yielding/yielding.hpp"
 
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/execution/execution.hpp"
 #include "core/globals.hpp"
 #include "core/scheduler/scheduler.hpp"

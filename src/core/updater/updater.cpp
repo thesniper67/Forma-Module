@@ -1,7 +1,7 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/updater/updater.hpp"
 
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/features/feature_gates.hpp"
 #include "core/module_info.hpp"
 #include "core/trust/build_identity.hpp"

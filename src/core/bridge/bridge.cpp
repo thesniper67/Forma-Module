@@ -1,4 +1,3 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/bridge/bridge.hpp"
 
 #include "client/env/hooks/hooks.hpp"
@@ -6,6 +5,7 @@
 #include "core/diagnostics/log.hpp"
 #include "core/embed/embedded_scripts.hpp"
 #include "core/emulator/emu_bridge.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/features/feature_gates.hpp"
 #include "core/globals.hpp"
 #include "core/instances/instance_manager.hpp"

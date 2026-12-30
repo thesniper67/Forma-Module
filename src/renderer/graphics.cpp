@@ -1141,8 +1141,7 @@ bool install_jump_detour(void* target, void* replacement, size_t patch_len, void
         return false;
     // Build the trampoline RW, then flip it RX: a persistent RWX page is a
     // scanner magnet.
-    auto* trampoline =
-        static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    auto* trampoline = static_cast<uint8_t*>(VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!trampoline)
         return false;
     memcpy(trampoline, target, patch_len);

@@ -1,4 +1,3 @@
-#include "core/emulator/emu_threads.hpp"
 #include "renderer/ui/ui.hpp"
 
 #include "client/env/hooks/hooks.hpp"
@@ -9,6 +8,7 @@
 #include "core/diagnostics/log.hpp"
 #include "core/embed/embedded_scripts.hpp"
 #include "core/emulator/emu_bridge.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/features/feature_gates.hpp"
 #include "core/globals.hpp"
 #include "core/instances/instance_manager.hpp"
@@ -3338,7 +3338,8 @@ void browser_start_search(std::string query)
             }
 
             if (!images.empty())
-                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
+                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); })
+                    .detach();
         })
         .detach();
 }
@@ -3390,7 +3391,8 @@ void browser_start_load_more()
             }
 
             if (!images.empty())
-                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); }).detach();
+                EmuThreads::Spawn([images = std::move(images)]() { browser_fetch_thumbnails(std::move(images)); })
+                    .detach();
         })
         .detach();
 }

@@ -1,7 +1,7 @@
 ﻿#include "renderer/ui/monaco_host.hpp"
-#include "core/emulator/emu_threads.hpp"
 
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "renderer/graphics.hpp"
 
 #include <WebView2.h>

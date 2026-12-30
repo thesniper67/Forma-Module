@@ -1,8 +1,8 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/trust/signature.hpp"
 
 #include "core/diagnostics/health.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/module_info.hpp"
 #include "core/trust/build_identity.hpp"
 #include "core/trust/forma_pubkey.hpp"

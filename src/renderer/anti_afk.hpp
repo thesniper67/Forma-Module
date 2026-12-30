@@ -6,8 +6,8 @@
 //   - OS input (F13 / mouse jiggle) -> needs the game focused
 // Header only - safe to include from any translation unit.
 
-#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/globals.hpp"
 
 #include <windows.h>

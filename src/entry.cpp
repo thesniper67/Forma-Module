@@ -1,4 +1,3 @@
-#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/emu/emu.hpp"
 #include "core/autoexec/autoexec.hpp"
 #include "core/bridge/bridge.hpp"
@@ -8,6 +7,7 @@
 #include "core/diagnostics/log.hpp"
 #include "core/emulator/emu_api.hpp"
 #include "core/emulator/emu_bridge.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/globals.hpp"
 #include "core/instances/instance_manager.hpp"
 #include "core/mcp/mcp_server.hpp"
