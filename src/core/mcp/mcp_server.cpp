@@ -1,5 +1,6 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/mcp/mcp_server.hpp"
+
+#include "core/emulator/emu_threads.hpp"
 
 #include <Windows.h>
 

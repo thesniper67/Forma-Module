@@ -1320,9 +1320,9 @@ int index_hook(lua_State* L)
     if (key.empty())
         return original_index(L);
 
-    LOG_DEBUG("Index", "entry key=%.*s top=%p base=%p depth=%d ci=%p flags=0x%X", static_cast<int>(key.size()), key.data(),
-         reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base), static_cast<int>(L->ci - L->base_ci),
-         reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
+    LOG_DEBUG("Index", "entry key=%.*s top=%p base=%p depth=%d ci=%p flags=0x%X", static_cast<int>(key.size()),
+              key.data(), reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->base),
+              static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
 
     if (IsBlockedFunction(key))
     {
@@ -1424,10 +1424,10 @@ int namecall_hook(lua_State* L)
 
     if (executorState)
         LOG_DEBUG("Namecall", "entry key=%.*s nargs=%d exec=%d hookedC=%d depth=%d ci=%p flags=0x%X top=%p base=%p",
-             static_cast<int>(key.size()), key.data(), entryNargs, static_cast<int>(executorState),
-             static_cast<int>(has_hooked_c_closure()), static_cast<int>(L->ci - L->base_ci),
-             reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0, reinterpret_cast<void*>(L->top),
-             reinterpret_cast<void*>(L->base));
+                  static_cast<int>(key.size()), key.data(), entryNargs, static_cast<int>(executorState),
+                  static_cast<int>(has_hooked_c_closure()), static_cast<int>(L->ci - L->base_ci),
+                  reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0, reinterpret_cast<void*>(L->top),
+                  reinterpret_cast<void*>(L->base));
 
     if (key.empty())
         return RecordNamecallResult(L, entryNargs, original_namecall(L));
@@ -1544,7 +1544,7 @@ int namecall_hook(lua_State* L)
         if (key == "HttpGet" || key == "HttpGetAsync")
         {
             LOG_DEBUG("Namecall", "http_get key=%.*s top=%p depth=%d", static_cast<int>(key.size()), key.data(),
-                 reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci));
+                      reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci));
             return RecordNamecallResult(L, entryNargs, module::core::environment::c_http::http_get(L));
         }
         else if (key == "HttpPost" || key == "HttpPostAsync")
@@ -1563,13 +1563,13 @@ int namecall_hook(lua_State* L)
     lua_pushlstring(L, key.data(), key.size());
     if (executorState)
         LOG_DEBUG("Namecall", "lookup key=%.*s top=%p depth=%d fn=%p", static_cast<int>(key.size()), key.data(),
-             reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci),
-             lua_isfunction(L, -3) ? reinterpret_cast<void*>(clvalue(luaA_toobject(L, -3))->c.f) : nullptr);
+                  reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci),
+                  lua_isfunction(L, -3) ? reinterpret_cast<void*>(clvalue(luaA_toobject(L, -3))->c.f) : nullptr);
     const int lookupStatus = lua_pcall(L, 2, 1, 0);
     if (executorState)
         LOG_DEBUG("Namecall", "lookup done key=%.*s status=%d top=%p ci=%p depth=%d", static_cast<int>(key.size()),
-             key.data(), lookupStatus, reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->ci),
-             static_cast<int>(L->ci - L->base_ci));
+                  key.data(), lookupStatus, reinterpret_cast<void*>(L->top), reinterpret_cast<void*>(L->ci),
+                  static_cast<int>(L->ci - L->base_ci));
     L->namecall = methodName;
     L->cachedslot = methodSlot;
     if (lookupStatus != LUA_OK)
@@ -1595,7 +1595,7 @@ int namecall_hook(lua_State* L)
     lua_pop(L, 1);
     if (executorState)
         LOG_DEBUG("Namecall", "orig key=%.*s top=%p depth=%d", static_cast<int>(key.size()), key.data(),
-             reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci));
+                  reinterpret_cast<void*>(L->top), static_cast<int>(L->ci - L->base_ci));
     return RecordNamecallResult(L, entryNargs, original_namecall(L));
 }
 
@@ -1616,7 +1616,7 @@ static int namecall_cont(lua_State* L, int status)
     const int top = lua_gettop(L);
     const int result = (top > savedNargs) ? (top - savedNargs) : 0;
     LOG_DEBUG("Namecall", "cont status=%d savedNargs=%d top=%d n=%d depth=%d ci=%p flags=0x%X", status, savedNargs, top,
-         result, static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
+              result, static_cast<int>(L->ci - L->base_ci), reinterpret_cast<void*>(L->ci), L->ci ? L->ci->flags : 0);
     return result;
 }
 

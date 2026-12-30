@@ -1,9 +1,9 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/communication/communication.hpp"
 
 #include "core/diagnostics/health.hpp"
 #include "core/diagnostics/log.hpp"
 #include "core/diagnostics/secure_file.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/globals.hpp"
 #include "core/module_info.hpp"
 #include "core/scheduler/scheduler.hpp"

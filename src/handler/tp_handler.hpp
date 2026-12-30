@@ -1,6 +1,6 @@
 #pragma once
-#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/globals.hpp"
 #include "core/scheduler/scheduler.hpp"
 #include "utils/utils.hpp"

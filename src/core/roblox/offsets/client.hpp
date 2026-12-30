@@ -495,7 +495,7 @@ namespace Signal
 {
 const uintptr_t FunctionSlotVftable = REBASE(0x75670E8);
 const uintptr_t FunctionSlotAlternateVftable = REBASE(0x7564EF0); // unverified for 0.751.0.7511608
-const uintptr_t WaitSlotVftable = REBASE(0x7564CC0); // unverified for 0.751.0.7511608
+const uintptr_t WaitSlotVftable = REBASE(0x7564CC0);              // unverified for 0.751.0.7511608
 } // namespace Signal
 
 namespace SharedString

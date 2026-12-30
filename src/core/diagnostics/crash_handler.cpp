@@ -406,8 +406,8 @@ void WriteLuaThread(FILE* file, uintptr_t L, const char* label)
                     raw[63] = '\0';
                     sprintf_s(name, sizeof(name), "%.48s", raw);
                 }
-                sprintf_s(kind, sizeof(kind), "Lua proto=0x%llX name='%s'",
-                          static_cast<unsigned long long>(cproto), name);
+                sprintf_s(kind, sizeof(kind), "Lua proto=0x%llX name='%s'", static_cast<unsigned long long>(cproto),
+                          name);
             }
         }
         else if (tt == LuaThreadLayout::LuaTString && tvValue)

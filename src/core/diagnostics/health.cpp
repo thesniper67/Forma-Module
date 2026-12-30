@@ -1,7 +1,7 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/diagnostics/health.hpp"
 
 #include "core/diagnostics/log.hpp"
+#include "core/emulator/emu_threads.hpp"
 
 #include <Windows.h>
 

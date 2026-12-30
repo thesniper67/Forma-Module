@@ -1919,7 +1919,7 @@ int checkcaller(lua_State* L)
     static int _c = 0;
     if (Oth::g_inTrampoline.load(std::memory_order_acquire))
         LOG_DEBUG("TrampTrace", "checkcaller inTramp L=%p g_tramp=%d", L,
-             Oth::g_trampolineGameThread.load(std::memory_order_acquire));
+                  Oth::g_trampolineGameThread.load(std::memory_order_acquire));
     if (Oth::g_trampolineGameThread.load(std::memory_order_acquire) > 0)
     {
         lua_pushboolean(L, false);

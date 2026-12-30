@@ -1,4 +1,3 @@
-#include "core/emulator/emu_threads.hpp"
 #include "client/env/libs/misc/misc.hpp"
 
 #include "client/env/env.hpp"
@@ -11,6 +10,7 @@
 #include "client/env/yielding/yielding.hpp"
 #include "core/diagnostics/log.hpp"
 #include "core/embed/embedded_scripts.hpp"
+#include "core/emulator/emu_threads.hpp"
 #include "core/execution/execution.hpp"
 #include "core/gc_guard.hpp"
 #include "core/globals.hpp"

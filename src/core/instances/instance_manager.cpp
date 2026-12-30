@@ -1,5 +1,6 @@
-#include "core/emulator/emu_threads.hpp"
 #include "core/instances/instance_manager.hpp"
+
+#include "core/emulator/emu_threads.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
