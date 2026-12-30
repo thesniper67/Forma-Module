@@ -15,8 +15,8 @@
   <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0-blue">
 </p>
 
-> **Module version:** `1.6.1`
-> **Target client:** `0.751.0.7511602` (`version-c1f9d027352b4852 supported`)
+> **Module version:** `1.6.7`
+> **Target client:** `0.751.0.7511608` (`version-dad5a61e875c45b3 supported`)
 > **Repository:** [Forma-Module](https://github.com/Forma-Module)
 
 ---
@@ -429,7 +429,7 @@ close
 - **C++ Standard:** C++20 (`/std:c++20`)
 - **Python:** Python 3.12 (smoke checks and release tooling)
 - **Dependencies:** All third-party libraries are vendored under `third_party/` (`cpp-httplib`, `cpr`, `curl`, `imgui`, `ixwebsocket`, `luau`, `mbedtls`, `monaco`, `nlohmann`, `psa`, `tovek`, `webview2`, `zstd`). No separate `vcpkg` install is required.
-- **Target client:** `0.751.0.7511602` (`version-c1f9d027352b4852 supported`). Offsets must match the installed client version.
+- **Target client:** `0.751.0.7511608` (`version-dad5a61e875c45b3 supported`). Offsets must match the installed client version.
 
 ### Toolset Matrix
 
@@ -461,7 +461,7 @@ Override the toolset or version when needed:
 msbuild Forma.sln /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v145 /m /v:minimal
 
 # Custom version (default comes from src/core/module_info.hpp)
-msbuild Forma.sln /p:Configuration=Release /p:Platform=x64 /p:FormaVersion=1.6.1 /m /v:minimal
+msbuild Forma.sln /p:Configuration=Release /p:Platform=x64 /p:FormaVersion=1.6.7 /m /v:minimal
 ```
 
 `FORMA_VERSION` in `src/core/module_info.hpp` is the single source of truth for the module version. `Forma.vcxproj` and `.github/workflows/release.yml` read it from there.
